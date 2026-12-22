@@ -1,0 +1,38 @@
+import { clientRoutes } from "./modules/clients/routes.js";
+import { randomUUID } from "node:crypto";
+import cookieParser from "cookie-parser";
+import cors from "cors";
+import express from "express";
+import helmet from "helmet";
+import { pinoHttp } from "pino-http";
+import { authRoutes } from "./modules/auth/routes.js";
+import type { AuthConfig } from "./config/env.js";
+import { logger } from "./config/logger.js";
+import { errorHandler, notFound } from "./middleware/errors.js";
+import { healthRoutes } from "./modules/health/routes.js";
+
+export function createApp(config: AuthConfig) {
+  const app = express();
+  app.use(pinoHttp({
+    logger,
+    genReqId(_req, res) {
+      const id = randomUUID();
+      res.setHeader("X-Request-ID", id);
+      return id;
+    },
+    serializers: {
+      req: req => ({ id: req.id, method: req.method }),
+      res: res => ({ statusCode: res.statusCode }),
+    },
+  }));
+  app.use(helmet());
+  app.use(cors({ origin: [config.CORS_ORIGIN], credentials: true, allowedHeaders: ["Content-Type", "X-CSRF-Protection"] }));
+  app.use(cookieParser());
+  app.use(express.json({ limit: "100kb" }));
+  app.use("/api/v1/health", healthRoutes);
+  app.use("/api/v1/auth", authRoutes(config));
+  app.use("/api/v1/admin/clients", clientRoutes(config));
+  app.use(notFound);
+  app.use(errorHandler);
+  return app;
+}
