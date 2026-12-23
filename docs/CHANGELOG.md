@@ -16,3 +16,11 @@ Typecheck, build and all 20 tests passed.
 Added shared client storage, unique immutable identifiers, validated profile
 changes, filtered pagination, status controls and guarded soft deletion.
 Typecheck, build and all 28 tests passed.
+
+## CCRS-FIX-001 — Repository layout
+
+Moved backend source, tests, environment files and runtime folders under
+`backend/`. Consolidated TypeScript configuration and corrected npm, Vitest
+and dotenv paths. The compiled server now runs from `dist/src/server.js`.
+Moved documentation to `docs/` and consolidated repository guidance, ignore
+rules and workflows at the root. No API or database schema changes.

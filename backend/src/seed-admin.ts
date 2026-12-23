@@ -6,7 +6,7 @@ import { logger } from "./config/logger.js";
 import { seedAdmin } from "./modules/auth/seed.js";
 
 async function run() {
-  dotenv.config({ path: "backend/.env", quiet: true });
+  dotenv.config({ quiet: true });
   const config = envSchema.parse(process.env);
   try {
     await connectDatabase(config.MONGODB_URI);

@@ -14,3 +14,12 @@ Implemented six protected client management endpoints. Typecheck and build
 passed. All 28 tests passed across four suites, including eight client tests.
 Client integration tests mocked MongoDB collection operations. Live index
 creation and database behavior remain unverified.
+
+## CCRS-FIX-001 — Complete
+
+Flattened the backend and moved project documentation and repository guidance
+to the root. Verified backend typecheck, both builds and 28 tests across four
+suites. The compiled server returned HTTP 200 for health and readiness using
+the existing environment. Verified development and seed script paths without
+running the seed. All 22 source and test files match a4e0f1b after accounting
+for the two environment path updates.

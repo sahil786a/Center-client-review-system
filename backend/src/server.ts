@@ -10,7 +10,7 @@ import { serverSchema } from "./config/env.js";
 import { logger } from "./config/logger.js";
 
 async function start() {
-  dotenv.config({ path: "backend/.env", quiet: true });
+  dotenv.config({ quiet: true });
   const result = serverSchema.safeParse(process.env);
   if (!result.success) {
     logger.fatal({ fields: result.error.issues.map(issue => issue.path.join(".")) },

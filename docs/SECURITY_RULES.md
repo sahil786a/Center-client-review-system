@@ -1,6 +1,6 @@
 ## CCRS-003 — Super Admin
 
-Run commands from the npm package directory. Configure backend/.env relative
+Run commands from the npm package directory. Configure .env relative
 to that directory or inject environment variables. Keep secrets out of source control.
 
 - Set MONGODB_URI, CORS_ORIGIN and JWT_SECRET. Generate the signing secret from
