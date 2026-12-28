@@ -9,7 +9,7 @@ async function run() {
   dotenv.config({ quiet: true });
   const config = envSchema.parse(process.env);
   try {
-    await connectDatabase(config.MONGODB_URI);
+    await connectDatabase(config.MONGODB_URI, config.NODE_ENV);
     await seedAdmin(process.env);
     logger.info("Super Admin seed completed");
   } finally {

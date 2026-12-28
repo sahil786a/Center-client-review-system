@@ -1,3 +1,8 @@
+import { Activity } from "./modules/activity/model.js";
+import { Notification } from "./modules/notifications/model.js";
+import { startReconciliation } from "./modules/notifications/reconcile.js";
+import { PromptEvent } from "./modules/inventory/event.js";
+import { ensureImportIndexes } from "./modules/imports/models.js";
 import { Client } from "./modules/clients/model.js";
 import { ensureAuthIndexes } from "./modules/auth/models.js";
 import { once } from "node:events";
@@ -7,6 +12,7 @@ import dotenv from "dotenv";
 import { createApp } from "./app.js";
 import { connectDatabase, disconnectDatabase } from "./config/database.js";
 import { serverSchema } from "./config/env.js";
+import { startupError } from "./config/startup-error.js";
 import { logger } from "./config/logger.js";
 
 async function start() {
@@ -22,6 +28,7 @@ async function start() {
   const config = result.data;
   const server = createServer(createApp(config));
   let stopping = false;
+  let stopReconciliation: (() => Promise<void>) | undefined;
 
   async function shutdown() {
     if (stopping) return;
@@ -36,6 +43,7 @@ async function start() {
       await new Promise<void>(resolve => server.close(() => resolve()));
     }
     try {
+      await stopReconciliation?.();
       await disconnectDatabase();
     } catch {
       logger.error("Database disconnect failed");
@@ -45,23 +53,29 @@ async function start() {
 
   process.once("SIGTERM", shutdown);
   process.once("SIGINT", shutdown);
+  let stage = "database";
   try {
-    await connectDatabase(config.MONGODB_URI);
-    await Promise.all([ensureAuthIndexes(), Client.createIndexes()]);
+    await connectDatabase(config.MONGODB_URI, config.NODE_ENV);
+    stage = "indexes";
+    await Promise.all([ensureAuthIndexes(), Client.createIndexes(), ensureImportIndexes(), PromptEvent.createIndexes(), Notification.createIndexes(), Activity.createIndexes()]);
     if (stopping) return;
+    stage = "listen";
     server.listen(config.PORT);
     await once(server, "listening");
+    if (stopping) return;
+    stage = "reconciliation";
+    stopReconciliation = startReconciliation();
     logger.info({ port: config.PORT }, "Server listening");
-  } catch {
-    logger.fatal("Server startup failed");
+  } catch (error) {
+    logger.fatal({ stage, port: config.PORT, error: startupError(error) }, "Server startup failed");
     process.exitCode = 1;
     await shutdown();
   }
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  start().catch(() => {
-    logger.fatal("Server initialization failed");
+  start().catch(error => {
+    logger.fatal({ error: startupError(error) }, "Server initialization failed");
     process.exitCode = 1;
   });
 }

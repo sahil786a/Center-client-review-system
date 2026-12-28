@@ -1,3 +1,7 @@
+import { notificationRoutes } from "./modules/notifications/routes.js";
+import { publicRoutes } from "./modules/public/routes.js";
+import { localLogos } from "./providers/storage/logos.js";
+import { logoPrefix, serveLogo } from "./modules/clients/logos.js";
 import { clientRoutes } from "./modules/clients/routes.js";
 import { randomUUID } from "node:crypto";
 import cookieParser from "cookie-parser";
@@ -6,12 +10,12 @@ import express from "express";
 import helmet from "helmet";
 import { pinoHttp } from "pino-http";
 import { authRoutes } from "./modules/auth/routes.js";
-import type { AuthConfig } from "./config/env.js";
+import type { AppConfig } from "./config/env.js";
 import { logger } from "./config/logger.js";
 import { errorHandler, notFound } from "./middleware/errors.js";
 import { healthRoutes } from "./modules/health/routes.js";
 
-export function createApp(config: AuthConfig) {
+export function createApp(config: AppConfig, storage = localLogos()) {
   const app = express();
   app.use(pinoHttp({
     logger,
@@ -26,12 +30,15 @@ export function createApp(config: AuthConfig) {
     },
   }));
   app.use(helmet());
-  app.use(cors({ origin: [config.CORS_ORIGIN], credentials: true, allowedHeaders: ["Content-Type", "X-CSRF-Protection"] }));
+  app.use("/api/v1/public/clients", publicRoutes(config));
+  app.use(cors({ origin: [config.CORS_ORIGIN], credentials: true, allowedHeaders: ["Content-Type", "X-CSRF-Protection", "X-Import-Confirmation", "X-Preview-Digest", "Idempotency-Key"] }));
   app.use(cookieParser());
   app.use(express.json({ limit: "100kb" }));
   app.use("/api/v1/health", healthRoutes);
   app.use("/api/v1/auth", authRoutes(config));
-  app.use("/api/v1/admin/clients", clientRoutes(config));
+  app.use("/api/v1/admin/notifications", notificationRoutes(config));
+  app.use("/api/v1/admin/clients", clientRoutes(config, storage));
+  app.get(logoPrefix + ":key", serveLogo(storage));
   app.use(notFound);
   app.use(errorHandler);
   return app;

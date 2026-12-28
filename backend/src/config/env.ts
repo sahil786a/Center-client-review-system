@@ -17,4 +17,11 @@ export const authSchema = z.object({
   { path: ["CORS_ORIGIN"] });
 
 export type AuthConfig = z.infer<typeof authSchema>;
-export const serverSchema = envSchema.and(authSchema);
+
+export const appSchema = authSchema.and(z.object({
+  PUBLIC_FRONTEND_URL: envSchema.shape.CORS_ORIGIN.unwrap().pipe(z.string().max(255)),
+})).refine(c => c.NODE_ENV !== "production" || c.PUBLIC_FRONTEND_URL.startsWith("https://"),
+  { path: ["PUBLIC_FRONTEND_URL"] });
+
+export type AppConfig = z.infer<typeof appSchema>;
+export const serverSchema = envSchema.and(appSchema);

@@ -43,7 +43,7 @@ vi.mock("../../src/modules/auth/models.js", () => ({
 }));
 
 const origin = "https://admin.example.test";
-const config = { NODE_ENV: "production" as const, JWT_SECRET: crypto.randomUUID(), CORS_ORIGIN: origin };
+const config = { NODE_ENV: "production" as const, PUBLIC_FRONTEND_URL: "https://public.example", JWT_SECRET: crypto.randomUUID(), CORS_ORIGIN: origin };
 const credentials = { email: state.admin.email, password: crypto.randomUUID() };
 state.admin.passwordHash = await bcrypt.hash(credentials.password, 4);
 let app: ReturnType<typeof createApp>;

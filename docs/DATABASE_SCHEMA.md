@@ -25,3 +25,107 @@ Literal substring search can scan the filtered records.
 Single-client reads and mutations use _id and require null deletedAt.
 Mutations also exclude ARCHIVED in the atomic update predicate. Deletion
 sets status to ARCHIVED and deletedAt to the current time in one write.
+
+## CCRS-005 — Logo references and permanent URLs
+
+The existing nullable clients.logoUrl stores the public asset path. A partial
+ascending index covers string logoUrl values for asset lookups and cleanup.
+Logo writes match the client ID, previous URL and non-archived state atomically.
+Archiving retains the reference and prevents public access. The server derives
+publicUrl from the configured origin and immutable publicId on each response.
+QR images are generated on demand and require no collection or stored files.
+
+## CCRS-006 — Import storage
+
+All three shared collections have timestamps and a mandatory clientId referencing
+the client's internal ObjectId. This reference differs from the human-readable
+client code. The client has a nullable activeImportBatchId. Scope inventory reads
+by both clientId and the active batchId.
+
+- categories holds categoryId and name, unique by clientId, batchId and categoryId.
+- review_drafts holds draftId, language, category, text, keywords, isUsed and
+  a server-generated contentHash. Separate unique indexes on draftId and
+  contentHash within each client and batch permit ID reuse across batches.
+  A compound index supports category lookups within the same scope.
+- import_batches stores recordCount, categoryCounts, outcome and completedAt.
+  A clientId, descending createdAt and descending _id index supports history.
+
+Replacement requires transaction-capable MongoDB. A PENDING history row is
+created before the transaction. The transaction checks the previous batch and
+archive state, changes the pointer, writes the new inventory, deletes only the
+previous inventory for that tenant and marks the new batch SUCCEEDED. Aborts
+leave prior inventory intact. A conditional update records FAILED or CONFLICT.
+A process crash or loss of database connectivity can leave a PENDING batch.
+
+## CCRS-FIX-003 — Database boundary
+
+Development uses only `ccrs_development`. The shared legacy database
+`hotel_review_management` is prohibited for both startup and seeding.
+The two databases use different draft schemas and uniqueness rules.
+Never synchronize CCRS indexes against the legacy collections.
+
+The verified index counts include each collection's built-in _id index.
+
+| Collection | Count | Additional index keys |
+| --- | --- | --- |
+| admins | 2 | unique email |
+| sessions | 3 | adminId, expiresAt TTL |
+| clients | 6 | unique clientId, unique publicId, deletedAt/createdAt/_id, status/createdAt/_id, partial logoUrl |
+| categories | 2 | unique clientId/batchId/categoryId |
+| review_drafts | 4 | unique clientId/batchId/draftId, unique clientId/batchId/contentHash, clientId/batchId/category |
+| import_batches | 2 | clientId/createdAt/_id |
+
+## CCRS-007 — Active inventory and prompt history
+
+The category name is editable. The immutable reference used by drafts remains
+categoryId. Categories default to enabled, including previously imported rows
+without this field. New batches get their own categories and settings.
+
+Clients have an inventoryEpoch counter, initially zero. Reset increments it.
+A client write in each mutation serializes changes with import activation,
+archive and status updates. The transaction checks the pre-write batch pointer
+and, for usage and reset, the epoch. Errors abort the transaction. Snapshot
+reads keep category counts and sampling consistent with the active batch.
+
+Two additional review_drafts indexes cover category and language filtering
+with clientId and batchId first, followed by category/isUsed/language or
+language/category/isUsed. Existing indexes are retained.
+
+The append-only prompt_events collection stores clientId, batchId, epoch,
+action and timestamps. USED events reference draftId and category. RESET
+events record clearedDraftIds, including flags supplied by the import.
+No prompt text is copied into history. A partial unique index on clientId,
+batchId, epoch and draftId applies to USED events. A clientId, batchId and
+descending createdAt index supports history queries. Import replacement
+does not remove prompt events. Including the new _id index, the expected
+inventory is now 24 indexes across seven collections after server startup.
+
+## CCRS-009 — Persistent inventory notifications
+
+The notifications collection stores clientId (required immutable Client
+ObjectId), type, severity, message, availableCount, status, nullable readAt
+and resolvedAt, and timestamps. The partial unique clientId index applies
+to ACTIVE rows. Resolved rows retain the last warning snapshot and the
+resolution time. A later warning creates a new row. Indexes support descending
+createdAt and _id pagination globally and by clientId, plus status/readAt/severity
+filtering. The clients status/_id index is restricted to active clients with
+an ObjectId activeImportBatchId for reconciliation.
+
+Inventory mutations and their notification writes share a transaction and the
+client write lock. Availability counts unused drafts in enabled categories of
+the active batch only. Changes within an alert update its count and severity.
+Escalation to CRITICAL clears readAt. Recovery above 100, deactivation or
+archival resolves the active row. Reactivation evaluates the current batch.
+
+At startup and once per minute, a non-overlapping worker reads up to 25 eligible
+clients and 25 active alert references using indexed cursors. It deduplicates
+the page by client and checks each in a snapshot transaction. Only a discrepancy
+requires a client version increment and alert write. Cursors wrap independently.
+This background check is incremental, so larger installations may need several
+passes to cover every client. Shutdown stops scheduling and drains in-flight work.
+
+## CCRS-010 — activity_logs
+
+Append-only Super Admin activity uses a required clientId (Client ObjectId), action enum, actorType SUPER_ADMIN, actorId (Admin string ID), server requestId, createdAt, private retryKey and strict metadata. Metadata stores only edited field names and optional ObjectId references to a category row, batch or reset event. Category references can outlive replaced rows. No prior activity is inferred or backfilled.
+
+Startup creates indexes on (clientId, createdAt descending, _id descending), (clientId, action, createdAt descending, _id descending) and unique retryKey. The key hashes the operation scope and UUID, defaulting to the server request ID. Activity commits with the associated mutation. Archive and replacement retain history. Existing import_batches supply attempts and outcomes, prompt_events retain usage and resets, and notifications retain alert history. Profile reads share one snapshot.

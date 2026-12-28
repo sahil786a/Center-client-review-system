@@ -1,5 +1,17 @@
+import { Activity } from "../../src/modules/activity/model.js";
+import { ImportBatch } from "../../src/modules/imports/models.js";
+import { mockActivity, actions } from "../activity-fixture.js";
+import mongoose, { type ClientSession } from "mongoose";
+import * as alerts from "../../src/modules/notifications/service.js";
+import { crc32 } from "node:zlib";
+import { mkdtemp, readdir, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import QRCode from "qrcode";
+import { localLogos } from "../../src/providers/storage/logos.js";
+import { appSchema } from "../../src/config/env.js";
 import request from "supertest";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "../../src/app.js";
 import { Admin, Session } from "../../src/modules/auth/models.js";
 import { tokens } from "../../src/modules/auth/tokens.js";
@@ -11,8 +23,8 @@ vi.mock("../../src/config/logger.js", async () => {
 });
 
 const config = { CORS_ORIGIN: "https://admin.example.test", NODE_ENV: "test" as const,
-  JWT_SECRET: crypto.randomUUID() };
-const app = createApp(config);
+  PUBLIC_FRONTEND_URL: "https://public.example", JWT_SECRET: crypto.randomUUID() };
+let app = createApp(config);
 const base = "/api/v1/admin/clients";
 const input = { ownerName: "  Alex  Smith ", businessName: "Test Shop",
   googleReviewUrl: "https://g.page/r/Example_ID/review" };
@@ -23,6 +35,9 @@ const collection = Client.collection;
 let cookie: string;
 
 beforeEach(() => {
+  mockActivity();
+  vi.spyOn(alerts, "syncAlert").mockResolvedValue(undefined);
+  vi.spyOn(mongoose.connection, "transaction").mockImplementation(work => work({} as ClientSession));
   const pair = tokens(config).issue(crypto.randomUUID(), Math.floor(Date.now() / 1000) + 600);
   pair.send({
     cookie(name: string, value: string) { if (name === "access") cookie = "access=" + value; },
@@ -59,6 +74,7 @@ it("creates a sanitized client and retries collisions with new identifiers", asy
     .mockRejectedValueOnce(Object.assign(new Error("duplicate"), { code: 11000 }))
     .mockResolvedValue({ acknowledged: true, insertedId: row._id });
   const res = await post().send(input).expect(201);
+  expect(actions()).toEqual(["CLIENT_CREATED"]);
   const client = res.body.client;
   expect(client).toMatchObject({ ownerName: "Alex Smith", businessName: "Test Shop",
     slug: "test-shop", status: "ACTIVE", logoUrl: null, deletedAt: null,
@@ -138,6 +154,8 @@ it("activates, deactivates and soft deletes with an atomic archive guard", async
     expect(edit.mock.lastCall![1]).toMatchObject({ $set: { status } });
   }
   await remove().expect(204);
+  expect(alerts.syncAlert).toHaveBeenCalledTimes(3);
+  expect(actions()).toEqual(["CLIENT_DEACTIVATED", "CLIENT_ACTIVATED", "CLIENT_ARCHIVED"]);
   expect(edit.mock.lastCall![1]).toMatchObject({ $set: { status: "ARCHIVED", deletedAt: expect.any(Date) } });
   edit.mockResolvedValue(null);
   await patch(path + "/status").send({ status: "ACTIVE" }).expect(404);
@@ -146,4 +164,248 @@ it("activates, deactivates and soft deletes with an atomic archive guard", async
   for (const [filter] of edit.mock.calls) {
     expect(filter).toEqual({ _id: row._id, deletedAt: null, status: { $ne: "ARCHIVED" } });
   }
+});
+
+describe("client logos and permanent QR", () => {
+  let root: string;
+  let storage: ReturnType<typeof localLogos>;
+  let current: typeof row;
+  let png: Buffer;
+  const logo = path + "/logo";
+  const qr = path + "/qr";
+  const upload = () => request(app).post(logo).set("Cookie", cookie).set(headers);
+  const send = (data = png, filename = "logo.png", contentType = "image/png") =>
+    upload().attach("logo", data, { filename, contentType });
+  const clear = () => request(app).delete(logo).set("Cookie", cookie).set(headers);
+
+  beforeEach(async () => {
+    root = await mkdtemp(join(tmpdir(), "ccrs-logo-"));
+    storage = localLogos(root);
+    app = createApp(config, storage);
+    png = await QRCode.toBuffer("fixture");
+    current = { ...row };
+    vi.spyOn(collection, "findOne").mockImplementation(async (filter) => {
+      if (filter.logoUrl && filter.logoUrl !== current.logoUrl) return null;
+      if (current.status === "ARCHIVED" && filter.deletedAt === null) return null;
+      return { ...current };
+    });
+    vi.spyOn(collection, "findOneAndUpdate").mockImplementation(async (filter, update) => {
+      if (filter.logoUrl !== undefined && filter.logoUrl !== current.logoUrl) return null;
+      if ("$set" in update) Object.assign(current, update.$set);
+      return { ...current };
+    });
+  });
+
+  afterEach(async () => {
+    app = createApp(config);
+    await rm(root, { recursive: true, force: true });
+  });
+
+  it("validates the permanent frontend origin", () => {
+    for (const url of [undefined, "ftp://example.test", "https://user@example.test",
+      "https://example.test/path", "http://example.test", "https://example.test?redirect=x"]) {
+      expect(appSchema.safeParse({ ...config, NODE_ENV: "production", PUBLIC_FRONTEND_URL: url }).success).toBe(false);
+    }
+  });
+
+  it("requires authentication and protects mutations before writing", async () => {
+    await request(app).get(qr).expect(401);
+    await request(app).post(logo).expect(401);
+    await request(app).delete(logo).expect(401);
+    await upload().unset("X-CSRF-Protection").attach("logo", png, "logo.png").expect(403);
+    await clear().set("Origin", "https://other.example").expect(403);
+    expect(await readdir(root)).toEqual([]);
+  });
+
+  it("uploads, serves, replaces and removes only the linked file", async () => {
+    const first = (await send().expect(200)).body.client.logoUrl;
+    expect(first).toMatch(/^\/api\/v1\/assets\/logos\/[a-f0-9-]{36}\.png$/);
+    const asset = await request(app).get(first).expect("Content-Type", "image/png").expect(200);
+    expect(asset.body.subarray(0, 8)).toEqual(png.subarray(0, 8));
+    await request(app).get("/api/v1/assets/logos/%2e%2e%2f.env").expect(404);
+    const second = (await send(await QRCode.toBuffer("other")).expect(200)).body.client.logoUrl;
+    expect(first).not.toBe(second);
+    expect(await readdir(root)).toEqual([second.split("/").pop()]);
+    await request(app).get(first).expect(404);
+    await clear().expect(204);
+    expect(current.logoUrl).toBeNull();
+    expect(actions()).toEqual(["LOGO_UPLOADED", "LOGO_REPLACED", "LOGO_REMOVED"]);
+    expect(await readdir(root)).toEqual([]);
+    await request(app).get(second).expect(404);
+  });
+
+  it("rejects forged, malformed, oversized and unsafe uploads", async () => {
+    await send(Buffer.from("not png")).expect(400);
+    await send(png.subarray(0, -12)).expect(400);
+    await send(Buffer.concat([png, Buffer.from("trailing")])).expect(400);
+    await send(png, "logo.exe").expect(400);
+    await send(png, "file.exe.png").expect(400);
+    // The attachment helper strips paths. Send the hostile header verbatim.
+    await upload().set("Content-Type", "multipart/form-data; boundary=boundary").send(Buffer.concat([
+      Buffer.from('--boundary\r\nContent-Disposition: form-data; name="logo"; filename="../escape.png"\r\n'),
+      Buffer.from("Content-Type: image/png\r\n\r\n"), png, Buffer.from("\r\n--boundary--\r\n"),
+    ])).expect(400);
+    await send(png, "logo.png", "text/plain").expect(400);
+    await send(Buffer.alloc(2 * 1024 * 1024 + 1)).expect(413);
+    const huge = Buffer.from(png);
+    huge.writeUInt32BE(2049, 16);
+    huge.writeUInt32BE(crc32(huge.subarray(12, 29)), 29);
+    await send(huge).expect(400);
+    expect(await readdir(root)).toEqual([]);
+  });
+
+  it("preserves previous logos on storage failure, failed writes and conflicts", async () => {
+    const old = (await send().expect(200)).body.client.logoUrl;
+    vi.spyOn(storage, "put").mockRejectedValueOnce(new Error(root));
+    const failed = await send().expect(500);
+    expect(failed.text).not.toContain(root);
+    vi.mocked(collection.findOneAndUpdate).mockRejectedValueOnce(new Error("write failed"));
+    await send().expect(500);
+    vi.mocked(collection.findOneAndUpdate).mockResolvedValueOnce(null);
+    await send().expect(409);
+    expect(current.logoUrl).toBe(old);
+    expect(await readdir(root)).toEqual([old.split("/").pop()]);
+    await request(app).get(old).expect(200);
+  });
+
+  it("blocks archived clients and hides their logos", async () => {
+    const old = (await send().expect(200)).body.client.logoUrl;
+    current.status = "ARCHIVED";
+    await send().expect(404);
+    await clear().expect(404);
+    await get(qr).expect(404);
+    await request(app).get(old).expect(404);
+  });
+
+  it("keeps a 49-module QR including margins at 1024 pixels", async () => {
+    current.publicId = "3a7b3974-2747-4386-832f-45f6e095b50c";
+    const { body } = await get(qr).expect(200);
+    expect(body.readUInt32BE(16)).toBe(1024);
+    expect(body.readUInt32BE(20)).toBe(1024);
+  });
+
+  it("downloads a permanent 1024px QR across profile, status and logo changes", async () => {
+    const url = config.PUBLIC_FRONTEND_URL + "/r/" + row.publicId;
+    const first = await get(qr).expect(200).expect("Content-Type", "image/png")
+      .expect("Content-Disposition", /attachment.*\.png/);
+    expect(first.body.subarray(0, 8)).toEqual(png.subarray(0, 8));
+    expect(first.body.readUInt32BE(16)).toBe(1024);
+    expect(first.body.readUInt32BE(20)).toBe(1024);
+    const expected = await QRCode.toBuffer(url, { width: 1024 * (1 + Number.EPSILON), margin: 4, errorCorrectionLevel: "H" });
+    expect(first.body.equals(expected)).toBe(true);
+    await patch(path).send({ businessName: "Renamed", googleReviewUrl: "https://g.page/r/changed/review" }).expect(200);
+    await patch(path + "/status").send({ status: "INACTIVE" }).expect(200);
+    await send().expect(200);
+    expect((await get(path).expect(200)).body.client).toMatchObject({
+      publicUrl: url, publicId: row.publicId, clientId: row.clientId, businessName: "Renamed", status: "INACTIVE",
+    });
+    expect((await get(qr).expect(200)).body.equals(first.body)).toBe(true);
+    expect(await readdir(root)).toHaveLength(1);
+  });
+});
+
+describe("admin client history", () => {
+  const cursor = (rows: unknown[]) => ({ toArray: async () => rows }) as never;
+  const log = { _id: new mongoose.Types.ObjectId(), clientId: row._id, actorType: "SUPER_ADMIN",
+    actorId: "super-admin", action: "PROFILE_UPDATED", metadata: { fields: ["businessName"] },
+    requestId: crypto.randomUUID(), createdAt: new Date(), retryKey: "private" };
+
+  it("requires authorization and rejects invalid ranges, filters and tenant overrides", async () => {
+    for (const suffix of ["/activity", "/imports"]) {
+      await request(app).get(path + suffix).expect(401);
+      for (const query of ["?clientId=other", "?limit=101", "?from=invalid",
+        "?from=2026-01-01T00:00:00Z&to=2025-01-01T00:00:00Z"]) {
+        await get(path + suffix + query).expect(400);
+      }
+    }
+    await get(path + "/activity?action=UNKNOWN").expect(400);
+    await get(path + "/imports?outcome=UNKNOWN").expect(400);
+    await get(path + "?includeArchived=1").expect(400);
+  });
+
+  it("scopes both activity queries to the client, action and half-open time range", async () => {
+    vi.spyOn(collection, "findOne").mockResolvedValueOnce(row).mockResolvedValue(null);
+    const find = vi.spyOn(Activity.collection, "find").mockReturnValue(cursor([
+      { ...log, metadata: { ...log.metadata, password: "private" } },
+    ]));
+    const count = vi.spyOn(Activity.collection, "countDocuments").mockResolvedValue(2);
+    const from = "2025-01-01T00:00:00Z", to = "2027-01-01T00:00:00Z";
+    const res = await get(path + "/activity").query({ from, to, action: log.action, page: 2, limit: 1 }).expect(200);
+    const filter = { clientId: row._id, action: log.action, createdAt: { $gte: new Date(from), $lt: new Date(to) } };
+    expect(find.mock.calls[0]![0]).toEqual(filter);
+    expect(count.mock.calls[0]![0]).toEqual(filter);
+    expect(find.mock.calls[0]![1]).toMatchObject({ sort: { createdAt: -1, _id: -1 }, skip: 1, limit: 1 });
+    expect(res.body.pagination).toEqual({ page: 2, limit: 1, total: 2, pages: 2 });
+    expect(res.body.activities[0].metadata).toEqual(log.metadata);
+    expect(res.text).not.toContain("private");
+    await get(base + "/" + new mongoose.Types.ObjectId() + "/activity").expect(404);
+    expect(find).toHaveBeenCalledOnce();
+  });
+
+  it("retains archived profiles and prior imports without enabling mutations", async () => {
+    const archived = { ...row, status: "ARCHIVED", deletedAt: new Date() };
+    vi.spyOn(collection, "findOne").mockImplementation(async filter => "deletedAt" in filter ? null : archived);
+    vi.spyOn(collection, "findOneAndUpdate").mockResolvedValue(null);
+    vi.mocked(Activity.collection.findOne).mockResolvedValue(log);
+    vi.mocked(ImportBatch.collection.aggregate).mockReturnValue(cursor([{ total: 2, successful: 1 }]));
+    const find = vi.spyOn(ImportBatch.collection, "find").mockReturnValue(cursor([{
+      _id: log._id, outcome: "SUCCEEDED", recordCount: 3, categoryCounts: [{ categoryId: "food", count: 3 }],
+      digest: "private",
+    }]));
+    vi.spyOn(ImportBatch.collection, "countDocuments").mockResolvedValue(1);
+    await get(path).expect(404);
+    const result = await get(path + "?includeArchived=true").expect(200);
+    expect(result.body.client).toMatchObject({ status: "ARCHIVED", inventoryState: "SUPPRESSED",
+      inventory: { available: 0, categories: [] }, latestActivity: { action: log.action },
+      importSummary: { total: 2, successful: 1 } });
+    const history = await get(path + "/imports?outcome=SUCCEEDED").expect(200);
+    expect(find.mock.calls[0]![0]).toEqual({ clientId: row._id, outcome: "SUCCEEDED" });
+    expect(history.body.imports[0]).toMatchObject({ batchId: String(log._id), recordCount: 3 });
+    expect(history.text).not.toContain("private");
+    await patch(path + "?includeArchived=true").send({ businessName: "Blocked" }).expect(404);
+    expect(actions()).toEqual([]);
+  });
+
+  it("logs field names only and aborts duplicate retries in the mutation session", async () => {
+    class TestSession {}
+    const session = new TestSession() as ClientSession;
+    vi.mocked(mongoose.connection.transaction).mockImplementation(work => work(session));
+    const key = crypto.randomUUID();
+    const update = vi.spyOn(collection, "findOneAndUpdate").mockResolvedValue(row);
+    const insert = vi.mocked(Activity.collection.insertOne);
+    const run = () => patch(path).set("Idempotency-Key", key).send({ ownerName: "Sensitive Name" });
+    const res = await run().expect(200);
+    const [doc, options] = insert.mock.calls[0]!;
+    expect(doc).toMatchObject({ clientId: row._id, action: "PROFILE_UPDATED", actorId: "super-admin",
+      requestId: res.headers["x-request-id"], metadata: { fields: ["ownerName"] } });
+    expect(JSON.stringify(doc)).not.toContain("Sensitive Name");
+    expect(options?.session).toBe(session);
+    expect(update).toHaveBeenCalledWith(expect.anything(), expect.anything(),
+      expect.objectContaining({ session: options?.session }));
+    insert.mockRejectedValueOnce(Object.assign(new Error("duplicate"), { code: 11000 }));
+    await run().expect(409);
+    expect(insert.mock.calls[1]![0].retryKey).toBe(doc.retryKey);
+    expect(Activity.schema.indexes()).toContainEqual([{ retryKey: 1 }, expect.objectContaining({ unique: true })]);
+    await patch(path).set("Idempotency-Key", "invalid").send({ ownerName: "Test" }).expect(400);
+    expect(update).toHaveBeenCalledTimes(2);
+  });
+
+  it("propagates log failure before transaction commit and hides internal errors", async () => {
+    let committed = false;
+    vi.mocked(mongoose.connection.transaction).mockImplementation(async work => {
+      const result = await work({} as ClientSession);
+      committed = true;
+      return result;
+    });
+    vi.spyOn(collection, "findOneAndUpdate").mockResolvedValue(row);
+    vi.mocked(Activity.collection.insertOne).mockRejectedValue(new Error("private"));
+    const res = await patch(path).send({ businessName: "Changed" }).expect(500);
+    expect(committed).toBe(false);
+    expect(res.text).not.toContain("private");
+  });
+
+  it("blocks edits and deletion of history", async () => {
+    await expect(Activity.updateOne({}, { action: "CLIENT_CREATED" })).rejects.toThrow("append-only");
+    await expect(Activity.deleteMany({})).rejects.toThrow("append-only");
+  });
 });

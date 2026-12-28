@@ -23,3 +23,217 @@ suites. The compiled server returned HTTP 200 for health and readiness using
 the existing environment. Verified development and seed script paths without
 running the seed. All 22 source and test files match a4e0f1b after accounting
 for the two environment path updates.
+
+## CCRS-FIX-002 — Investigation open
+
+The reported login 500 (request 344ed605-cd25-4d79-b635-535a336bcd11)
+did not recur on the running server, a fresh source process or the compiled
+server. The original terminal error was unavailable. Root cause, a targeted
+fix and a failure-specific regression test remain pending.
+
+Typecheck and build passed. All 28 automated tests passed with mocked persistence
+and offline model checks. Separate live MongoDB checks verified the admin lookup,
+credential comparison, health and readiness (200), login (204), profile before
+and after refresh (200), refresh (204), logout (204), and rejected reuse of
+logged-out access cookies (401). Authenticated client listing returned 200.
+
+A curl replay using the reported address and headers also passed the entire
+flow, including authenticated client listing and rejection after logout.
+
+## CCRS-004 — Live development verification, 2026-12-23
+
+All checks passed against the development database. One uniquely named dummy
+client was created (201), listed, retrieved, renamed and read back (200).
+Both generated identifiers stayed unchanged. Deactivation, reactivation,
+case-insensitive search, pagination and status filters passed (200).
+Archiving returned 204. Archived details and reactivation returned 404.
+Default results excluded the dummy and the ARCHIVED filter returned it (200).
+Unauthenticated listing returned 401.
+
+MongoDB confirmed the dummy remained ARCHIVED with a deletion timestamp.
+Verified the _id index, unique clientId and publicId indexes, and compound
+indexes on deletedAt or status followed by descending createdAt and _id.
+No real client records changed. The verification session was logged out.
+
+## CCRS-005 — Implemented and automatically tested
+
+Logo upload, replacement, removal, linked public assets and permanent QR
+downloads implemented. Backend typecheck and build passed. All 35 tests
+passed, including the previous 28. Tests used temporary local files and
+mocked MongoDB operations. Live database and new index creation are unverified.
+Configure PUBLIC_FRONTEND_URL before startup. Existing credentials are unchanged.
+
+## CCRS-005 — Live development verification, 2026-12-23
+
+All live checks passed on one uniquely named dummy client. PNG upload,
+replacement and public retrieval returned 200. MongoDB paths, local files
+and decoded pixels matched. Invalid PNG (400) and oversized upload (413)
+preserved the replacement. Removal returned 204. Both obsolete URLs returned
+404 and both files were absent from disk.
+
+All seven downloadable PNGs were 1024 × 1024. macOS Vision independently
+decoded each to the configured frontend origin plus /r/ and the original
+publicId. Business name, logo, review URL and status edits preserved the
+destination and both identifiers. Unauthorized upload, removal and QR download
+returned 401. The same operations returned 404 after archival.
+
+Confirmed all six client indexes including the partial logoUrl index.
+Verified archived status, deletion timestamp, null logoUrl and session
+revocation after logout. No real client records changed.
+
+## CCRS-006 — Implemented and automatically tested
+
+Finalized the JSON contract, read-only preview and authenticated transactional
+replacement. Typecheck and build passed. All 54 tests passed across nine suites,
+including the previous 44. Tests exercised the Express routes and transaction
+logic using mocked MongoDB operations. No live transaction was run or real
+client modified. Deployment requires a replica set or sharded cluster.
+
+## CCRS-FIX-003 — Development isolation verified
+
+Development now uses ccrs_development. Before switching, the shared database
+contained one CCRS admin, two archived dummy clients, no other CCRS clients,
+no CCRS sessions or inventory and 1,000 legacy drafts. No data was migrated.
+The server and seed command check the effective database before schema writes.
+All six dedicated collections and 19 expected indexes were verified.
+
+Backend typecheck, build and 59 automated tests passed, including all 54 previous
+tests. Live health and readiness returned 200. CCRS-003 through CCRS-005 passed
+authentication, client lifecycle, logo and independently decoded QR checks.
+
+CCRS-006 passed read-only preview, validation, confirmation binding, first
+import, replacement, history and tenant isolation. Two clients used the same
+draft ID. Competing writes returned 200 and 409. A duplicate ID passed directly
+to the replacement service caused a real MongoDB duplicate-key error inside
+the transaction. The prior pointer, categories and drafts were unchanged.
+Failure history was recorded. No failure injection was added to the server.
+
+Archived both new dummy clients, removed both logo files and revoked the
+verification session. Archived clients retain their test inventory and audit
+history. All records and index definitions in the 10 shared collections matched
+the pre-switch checksums. The existing Atlas account remains unchanged.
+
+## CCRS-007 — Implemented and automatically tested
+
+Protected category management, filtered inventory counts and confirmed reset
+are implemented. Internal selection and usage services support reusable prompts.
+Backend typecheck, build and 75 tests across 11 suites passed, including the
+previous 59. The 16 new cases use mocked MongoDB operations. Live concurrency
+and index creation remain unverified for this task. No real clients were changed.
+
+## CCRS-007 — Live development verification
+
+Verified ccrs_development before writes. Applied the missing startup index
+definitions and checked all 24 required indexes across seven collections,
+including the unique partial usage index. Tested two new dummy clients through
+the existing admin routes and internal selection and usage services.
+
+Category isolation, rename, enable/disable, language and category filters,
+and inventory counts passed. Availability states matched 101 NORMAL, 100 LOW,
+1 LOW and 0 EXHAUSTED. Sampling returned distinct unused prompts, at most
+five, without writes. Disabled and inactive inventory yielded no prompts.
+
+Three simultaneous usage attempts for one prompt produced one success, two
+409 conflicts and one usage event. Replays did not increment counts. Confirmed
+reset restored availability, preserved usage and import history and left the
+second tenant unchanged. Stale usage, edit and reset requests returned 409.
+Concurrent reset and replacement both returned 200. The new batch retained
+all seven drafts with two used and five available. Unauthorized, CSRF and
+archived-client checks passed.
+
+Both dummy clients were archived with their verification histories retained.
+Logout revoked the session. Fixtures stayed in memory. No real clients,
+credentials or application code were changed.
+
+## CCRS-008 — Implemented and automatically tested
+
+Added four public API routes for permanent QR identifiers, enabled categories,
+read-only prompt selection and authorized usage. Reused the current inventory
+and prompt event schema. Backend typecheck, build and all 86 automated tests
+across 12 suites passed, including all previous 75. The 11 new integration
+tests used mocked MongoDB operations. Live public API verification is pending.
+
+## CCRS-008 — Live development verification
+
+Verified the effective ccrs_development database before writes. Used two new
+dummy clients and anonymous HTTP requests against the existing Express app.
+Active and reactivated profiles returned 200 at the same public ID. Inactive
+returned 503, archived and unknown returned 404. Enabled categories, language
+filters, distinct sampling, missing imports, partial and empty inventories,
+direct Google access and read-only selection passed.
+
+Public responses omitted private identifiers and carried no-store. Invalid
+queries and missing authorization returned 400. Malformed, tampered, swapped
+and expired authorization returned 403. Replay and stale selections returned
+409. Three concurrent submissions produced one 204 and two 409s with exactly
+one additional usage event. Selection throttling returned 429. Anonymous
+admin mutation attempts failed with 401 and the public equivalent returned 404.
+
+A clock interruption invalidated the initial timing run. A fresh HTTP request
+started at 297.8 seconds crossed the boundary before completion and returned
+403. A request after 305 seconds returned 403. The unchanged verifier, tested
+separately with an in-memory synthetic selection and real elapsed time,
+accepted at 299.993 seconds and rejected at 300.064 seconds. No expiry settings
+or clocks were modified.
+
+MongoDB confirmed three distinct usage events across two batches for the first
+client, including one used draft in the replacement inventory. The second
+client had zero uses and zero events. Both clients were archived and both
+verification sessions revoked. Fixtures stayed in memory. All 86 automated
+tests passed on rerun with two workers. No application fixes were required.
+
+## CCRS-009 — Implemented and automatically tested
+
+Added persistent admin alerts, read actions, filtered summary and list,
+client detail warnings and bounded reconciliation. Integrated alert writes
+with the existing inventory and replacement transactions and transactional
+client status changes. Backend typecheck and build passed. All 101 tests
+across 13 suites passed, including the previous 86. The new tests use mocked
+MongoDB operations. Live index creation and transaction behavior for this
+task remain unverified. No real clients were modified.
+
+## CCRS-FIX-004 — Startup conflict resolved
+
+Reproduced the failure with npm run dev. An earlier compiled CCRS server
+held port 5000. The listen stage failed with EADDRINUSE. Stopped that process
+gracefully and verified startup on the original port. Environment validation,
+the effective ccrs_development database, MongoDB connectivity and all five
+notification indexes passed.
+
+Observed the client and notification queries at startup and again 59.994
+seconds later. No eligible clients or active alerts required repair. SIGTERM
+disconnected MongoDB and freed port 5000. Health and readiness returned 200.
+Login, profile, refresh, notification summary, logout and post-logout denial
+passed. Typecheck, build and all 103 tests passed, including the prior 101.
+
+## CCRS-009 — Final live verification, 2026-12-28
+
+Reused the healthy development server on port 5000. Verified the effective
+ccrs_development database before writes and matched all five notification
+indexes, including the unique partial index for ACTIVE alerts.
+
+Two new dummy clients exercised the existing HTTP routes. Missing imports
+showed NOT_IMPORTED. At 101 available there was no alert. The same LOW alert
+persisted at 100, 99, 97 and 1, retaining its read timestamp until escalation.
+At zero it became EXHAUSTED, CRITICAL and unread. The scoped summary returned
+one active, one unread and one critical. Filtering, pagination, individual read,
+client-scoped read-all (4 changed, 0 on retry) and history retention passed.
+Reset and replacement restored 101 and resolved alerts. Category toggles,
+deactivation, reactivation and archival reconciled correctly. Unauthorized
+requests returned 401 and invalid CSRF returned 403. Public responses omitted
+notification data and the second client's read state remained unchanged.
+
+Three simultaneous submissions for one prompt returned 204, 409 and 409.
+Two distinct simultaneous submissions both returned 204 with one active alert.
+A real transaction staged a dummy usage flag and the resulting LOW alert via
+syncAlert. Both changes rolled back on intentional abort. The existing worker's
+startup pass was invoked directly without another listener. That pass and the
+running server's periodic pass each repaired a stale dummy alert count.
+
+Archived both clients. Four and one resolved alerts remained respectively,
+with zero active alerts. Revoked the test session and verified subsequent
+access returned 401. Fixtures stayed in memory. No application changes needed.
+
+## CCRS-010 — Implemented
+
+Added tenant-scoped admin activity and import history, archived read access and expanded profile snapshots. Typecheck and build passed. All 110 tests passed across 14 suites, including the previous 103. Database operations and transaction rollback were mocked. Live MongoDB index creation and rollback remain unverified for this task.

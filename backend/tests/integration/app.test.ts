@@ -14,7 +14,7 @@ const connect = vi.spyOn(mongoose, "connect").mockRejectedValue(new Error("Block
 const listen = vi.spyOn(Server.prototype, "listen");
 const { createApp } = await import("../../src/app.js");
 await import("../../src/server.js");
-const app = createApp({ JWT_SECRET: crypto.randomUUID(), NODE_ENV: "test", CORS_ORIGIN: "https://client.example" });
+const app = createApp({ PUBLIC_FRONTEND_URL: "https://public.example", JWT_SECRET: crypto.randomUUID(), NODE_ENV: "test", CORS_ORIGIN: "https://client.example" });
 
 afterEach(() => { vi.restoreAllMocks(); });
 
