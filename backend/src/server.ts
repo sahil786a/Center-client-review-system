@@ -1,3 +1,4 @@
+import { Enquiry } from "./modules/enquiries/model.js";
 import { Activity } from "./modules/activity/model.js";
 import { Notification } from "./modules/notifications/model.js";
 import { startReconciliation } from "./modules/notifications/reconcile.js";
@@ -57,7 +58,10 @@ async function start() {
   try {
     await connectDatabase(config.MONGODB_URI, config.NODE_ENV);
     stage = "indexes";
-    await Promise.all([ensureAuthIndexes(), Client.createIndexes(), ensureImportIndexes(), PromptEvent.createIndexes(), Notification.createIndexes(), Activity.createIndexes()]);
+    await Promise.all([
+      ensureAuthIndexes(), Client.createIndexes(), ensureImportIndexes(), PromptEvent.createIndexes(),
+      Notification.createIndexes(), Activity.createIndexes(), Enquiry.createIndexes(),
+    ]);
     if (stopping) return;
     stage = "listen";
     server.listen(config.PORT);

@@ -1,3 +1,5 @@
+import { adminEnquiries, publicEnquiries } from "./modules/enquiries/routes.js";
+import { dashboardRoutes } from "./modules/dashboard/routes.js";
 import { notificationRoutes } from "./modules/notifications/routes.js";
 import { publicRoutes } from "./modules/public/routes.js";
 import { localLogos } from "./providers/storage/logos.js";
@@ -30,12 +32,15 @@ export function createApp(config: AppConfig, storage = localLogos()) {
     },
   }));
   app.use(helmet());
+  app.use("/api/v1/public/enquiries", publicEnquiries(config));
   app.use("/api/v1/public/clients", publicRoutes(config));
   app.use(cors({ origin: [config.CORS_ORIGIN], credentials: true, allowedHeaders: ["Content-Type", "X-CSRF-Protection", "X-Import-Confirmation", "X-Preview-Digest", "Idempotency-Key"] }));
   app.use(cookieParser());
   app.use(express.json({ limit: "100kb" }));
   app.use("/api/v1/health", healthRoutes);
   app.use("/api/v1/auth", authRoutes(config));
+  app.use("/api/v1/admin/enquiries", adminEnquiries(config));
+  app.use("/api/v1/admin/dashboard", dashboardRoutes(config));
   app.use("/api/v1/admin/notifications", notificationRoutes(config));
   app.use("/api/v1/admin/clients", clientRoutes(config, storage));
   app.get(logoPrefix + ":key", serveLogo(storage));

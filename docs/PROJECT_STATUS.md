@@ -243,3 +243,29 @@ Added tenant-scoped admin activity and import history, archived read access and 
 Verified the running server against ccrs_development using real HTTP and MongoDB. Health and readiness returned 200. Both clients in the final run had isolated histories. All 14 activity actions, profile and category counts, permanent QR identity, prompt events, notification resolution, historical imports, pagination, action and date filters, safe metadata, model append-only enforcement, authorization and archived reads passed. Invalid mutations left no successful entry. A repeated key with changed input returned 409 and rolled back the name change with one original activity.
 
 Confirmed _id, client chronology, client/action chronology and unique retryKey indexes. All four verification runs archived their dummy pairs, cleared logos and revoked verification sessions. No temporary files were needed. Typecheck, build and all 111 automated tests passed across 14 suites.
+
+## CCRS-011 — Implemented, live verification pending
+
+Added Super Admin dashboard summary, recent activity and inventory attention lists. Typecheck and build passed. All 118 automated tests passed across 15 suites, including 111 existing tests. Dashboard tests used mocked database operations and checked aggregation structure. Live results, index creation and performance at deployment scale remain unverified.
+
+## CCRS-011 — Development live verification complete
+
+The running server and ccrs_development passed authenticated HTTP comparisons against independent database counts. Verified 101/100/1/0 boundaries, missing imports, enabled and disabled categories, prompt usage, reset, replacement, status transitions, archived exclusion, unread and resolved notification handling, ordering, pagination, filtering, identity, safe response fields, no-store headers, 401 and 400 responses. Replacement retained the original import record and removed its drafts. Only the new batch contributed. Summary and alert inventory balanced including unavailable prompts.
+
+The timing dataset contained 3 active, 1 inactive and 16 archived clients, 105 current prompts out of 139 stored drafts, 25 categories, 30 batches, 69 activities and 16 notifications. Each default endpoint received one warm-up followed by 20 sequential interleaved authenticated HTTP measurements including body parsing. Median and nearest-rank p95 were 158/168 ms for summary, 108/135 ms for activity and 132/141 ms for inventory-alerts. This small dataset does not establish performance at 100–300 clients.
+
+MongoDB executionStats confirmed both global activity indexes and indexed category and draft lookups without collection scans. The unfiltered count examined 69 _id keys and zero documents after the hint. Dashboard service query counts excluding authentication were 3 for summary, 3 for activity and 2 for alerts. All four dummy clients were archived, active notification and inventory counts returned to zero and the verification session was revoked. Typecheck, build and 120 tests across 15 suites passed.
+
+## CCRS-012 — Implemented, live verification pending
+
+Public enquiry submission, Super Admin search and management, private notes, status timestamps and shared dashboard counts are implemented. Typecheck and build passed. All 144 automated tests passed across 16 suites, including the previous 120. Database operations were mocked. Live submissions, indexes, concurrent duplicate handling and status writes remain pending verification.
+
+## CCRS-012 — Development live verification complete
+
+Confirmed ccrs_development and the three configured enquiry indexes before writes. The running server handled valid submissions, rate limiting, all admin operations and dashboard comparisons. Invalid email, phone, missing and unknown fields returned 400 and an oversized body returned 413 on a temporary loopback instance of the same app with a separate rate budget.
+
+Two sequential submissions for one synthetic enquiry and three concurrent submissions for another returned generic 201 acknowledgements and created exactly two normalized records. Attempt six returned 429. Public reads returned 404, unauthenticated admin requests 401 and invalid Origin or missing CSRF 403. Verified no-store headers, safe DTOs, literal search, pages, chronological order, status filtering, details, private notes, both closure paths, parallel identical status changes, timestamp preservation and backward transition rejection (409). Admin and dashboard counts matched database counts throughout. Dashboard inventory and notifications stayed unchanged.
+
+MongoDB executionStats on two records showed chronological index use for list and search, the status/chronology index for filtered list and summary, and the _id index for unfiltered count. Summary examined two keys and zero documents. No collection scans or blocking sorts appeared in the inspected plans. Substring search examined both documents and can require checking all candidates. This dataset cannot establish production performance.
+
+Only the two synthetic records were removed by ID and exact verification fields. All enquiry counts returned to zero, logout revoked the session and the temporary listener was closed. Typecheck, build and 144 tests across 16 suites passed.

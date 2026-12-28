@@ -29,6 +29,8 @@ const schema = new Schema({
 
 schema.index({ clientId: 1, createdAt: -1, _id: -1 });
 schema.index({ clientId: 1, action: 1, createdAt: -1, _id: -1 });
+schema.index({ createdAt: -1, _id: -1 });
+schema.index({ action: 1, createdAt: -1, _id: -1 });
 schema.index({ retryKey: 1 }, { unique: true });
 
 function rejectChange(): never {

@@ -122,3 +122,9 @@ and avoid exposing database exceptions in reconciliation logs.
 ## CCRS-010 — Client history
 
 Restrict profile and history reads to Super Admin. Scope each query to the validated route client. Archived read access grants no mutation or public access. Keep Origin and CSRF checks on mutations. Never persist request bodies, changed values, uploaded data, cookies, tokens or credentials in activity. Return allowlisted fields only and exclude retry hashes. Keep activity append-only through the application and restrict database write privileges accordingly. Prompt usage does not prove a published Google review.
+
+## CCRS-012 — Enquiry privacy
+
+Public submission accepts only strict JSON input under a dedicated body and per-IP attempt limit. The limiter is process-local. Public retries within a fixed ten-minute bucket return the same generic success response. Matching submissions on opposite sides of a bucket boundary can create separate enquiries.
+
+Keep contact details, descriptions, private notes and search strings out of logs, including proxy query logs. Never expose submission keys in DTOs. The public endpoint offers no read or management capabilities. Only the Super Admin may access stored enquiries. Admin updates require Origin and CSRF checks. Use literal escaped search, explicit update fields, conditional status writes and no-store responses. Dashboard integration exposes aggregate counts only.

@@ -129,3 +129,19 @@ Added transactional append-only activity, optional UUID retry protection, pagina
 ## CCRS-010 — Live retry correction
 
 Disabled version tracking on the strict activity metadata subdocument. Mongoose rollback previously tried to restore an undeclared __v and masked duplicate-key conflicts with HTTP 500. Added a regression test exercising Mongoose session rollback with mocked writes. Live verification confirmed HTTP 409, unchanged client data and no duplicate activity. Typecheck, build and 111 tests passed.
+
+## CCRS-011 — Admin dashboard APIs
+
+Added protected summary, activity and inventory-alerts GET routes. Shared the existing inventory and notification calculations, grouped current-batch drafts in MongoDB and added two global activity indexes. Documented status rules and response examples. Typecheck, build and 118 automated tests passed. Live verification is pending.
+
+## CCRS-011 — Dashboard live verification and inventory accounting
+
+Added unavailable to dashboard summary inventory and inventory-alert rows. Unused prompts blocked by both status and category count once. Added regression coverage and replaced the confirmed unfiltered activity count collection scan with an _id index hint. Verified all three endpoints, execution plans and cleanup on ccrs_development. Typecheck, build and 120 automated tests passed. Development latency measurements are recorded in PROJECT_STATUS.md.
+
+## CCRS-012 — Enquiry management
+
+Added rate-limited public submission, normalized duplicate protection, protected admin listing, details, summary, status and notes endpoints, and enquiry counts in the dashboard. Added three enquiry indexes and documented the privacy and transition rules. Typecheck, build and 144 automated tests passed. Live verification is pending.
+
+## CCRS-012 — Live verification
+
+Verified all six enquiry endpoints, dashboard integration, unique submission protection and query plans on ccrs_development. No code changes were needed. Matching submissions across fixed ten-minute bucket boundaries can create separate records. The five-attempt limit per IP per 15 minutes is local to each server process, resets on restart and is not shared between replicas. Synthetic records and the verification session were cleaned up. Typecheck, build and all 144 automated tests passed.

@@ -269,3 +269,96 @@ All paths below start with `/api/v1/admin/clients/:id`. Use the 24-hex internal 
 Invalid IDs, unknown parameters and invalid filters return 400. Missing sessions return 401, forbidden access 403 and unknown clients or excluded archives 404. Archived access is read-only.
 
 Tracked client mutations accept an optional UUID `Idempotency-Key`. Use a fresh key per operation and repeat it for retries. Keys are scoped to the client, with a separate global scope for creation. A duplicate reaching the log returns 409 DUPLICATE_OPERATION and rolls back. Existing preconditions may reject stale retries earlier. Without a key, independent HTTP requests are distinct.
+
+## CCRS-011 — Super Admin dashboard
+
+All three GET endpoints require an authenticated Super Admin. Successful responses use HTTP 200 and `Cache-Control: private, no-store`. Invalid or unknown query parameters return 400, missing authentication 401 and forbidden access 403. Both lists support positive integer `page` (default 1, maximum 100000) and `limit` (default 20, maximum 100). Empty lists return an empty array with total and pages both zero.
+
+### GET /api/v1/admin/dashboard/summary
+
+No query parameters. Example response
+
+```json
+{
+  "clients": { "total": 5, "active": 4, "inactive": 1, "archived": 2 },
+  "inventory": { "total": 250, "used": 60, "available": 150, "unavailable": 40 },
+  "inventoryClients": { "normal": 1, "low": 1, "exhausted": 1, "notImported": 1 },
+  "notifications": { "unread": 2, "critical": 1 },
+  "enquiries": { "total": 6, "new": 2, "contacted": 1, "closed": 3 }
+}
+```
+
+- Total clients includes active and inactive clients. Archived clients contribute only to the separate archived count.
+- Inventory totals and usage include all categories in each non-archived client's current batch. Available counts include only unused prompts in enabled categories of active clients. For both summary inventory and each inventory alert, `total = used + available + unavailable`. Unavailable counts unused prompts blocked by an inactive client or disabled category, counting each prompt once even when both restrictions apply. Used prompts remain used regardless of availability. Missing inventory has zero in all four fields. Usage measures reusable feedback prompts and provides no evidence of a published Google review.
+- Inventory classifications cover active clients only. NORMAL means more than 100 available, LOW means 1–100 and EXHAUSTED means zero after import. NOT_IMPORTED means no active batch.
+- Notification counts include only ACTIVE notifications. Unread requires a null readAt. Critical includes read and unread CRITICAL notifications. The two counts can overlap. An empty dashboard returns zero for all counters.
+
+### GET /api/v1/admin/dashboard/activity
+
+Optional `action` uses the exact CCRS-010 activity enum. Returns newest first by createdAt then activity ObjectId descending. Includes archived clients with their current identity. A missing client reference yields a null client. Metadata includes only field names.
+
+```json
+{
+  "activities": [{
+    "id": "67aa00000000000000000001",
+    "client": { "id": "67aa00000000000000000002", "clientId": "CL-1234567890ABCDEF", "businessName": "Example", "status": "ACTIVE" },
+    "action": "PROFILE_UPDATED", "createdAt": "2026-12-28T09:00:00.000Z",
+    "metadata": { "fields": ["businessName"] }
+  }],
+  "pagination": { "page": 1, "limit": 20, "total": 1, "pages": 1 }
+}
+```
+
+### GET /api/v1/admin/dashboard/inventory-alerts
+
+Only page and limit are accepted. Active clients appear in EXHAUSTED, LOW, NOT_IMPORTED order, then by available count and human-readable clientId ascending. Severity is CRITICAL, WARNING or null respectively. notificationId references a matching active inventory notification when present. Missing imports have no notification. Counts come from current inventory even if notification reconciliation is pending.
+
+```json
+{
+  "alerts": [{
+    "id": "67aa00000000000000000002", "clientId": "CL-1234567890ABCDEF",
+    "businessName": "Example", "status": "ACTIVE", "total": 120, "used": 90, "available": 30, "unavailable": 0,
+    "inventoryState": "LOW", "severity": "WARNING", "notificationId": "67aa00000000000000000003"
+  }],
+  "pagination": { "page": 1, "limit": 20, "total": 1, "pages": 1 }
+}
+```
+
+## CCRS-012 — Enquiries
+
+### POST /api/v1/public/enquiries
+
+Accepts only the four required JSON strings below. No query parameters, credentials or admin fields are required or accepted as submission data. The uncompressed JSON body limit is 16 KiB.
+
+```json
+{
+  "name": "Example Person",
+  "email": "person@example.org",
+  "contactNumber": "+44 (20) 7946-0123",
+  "description": "Please explain how to get started."
+}
+```
+
+- Name is 1–120 characters with whitespace collapsed. Email is trimmed, lowercased and validated up to 254 characters.
+- Contact number accepts up to 32 characters including spaces, periods, hyphens and parenthesized digit groups. Storage keeps 7–15 digits and an optional leading plus. International numbers must start with a nonzero country code digit.
+- Description is 1–2000 characters after trimming. Name, description and notes are plain text without angle brackets. Description and notes support line breaks.
+- Success returns HTTP 201 with `{"received":true}`. Matching normalized submissions in one fixed ten-minute window receive the same acknowledgement and create one record. No public read routes exist.
+- Invalid input returns 400, oversized requests 413, unsupported compression 415 and more than five attempts per IP per 15 minutes 429.
+
+### Super Admin management
+
+Use the authenticated Super Admin session. PATCH requires the configured Origin and `X-CSRF-Protection: 1`. All successful reads and updates return 200 with private, no-store caching. The ID is a 24-hex MongoDB ObjectId. Unknown query and body fields are rejected.
+
+| Method and path | Contract |
+| --- | --- |
+| GET /api/v1/admin/enquiries | Optional page (1–100000, default 1), limit (1–100, default 20), status (NEW, CONTACTED, CLOSED), search (1–100 characters). Case-insensitive literal substring search across name, email and stored contact number. Returns `{enquiries, pagination}` ordered by createdAt and then _id descending. |
+| GET /api/v1/admin/enquiries/summary | Returns `{"total":6,"new":2,"contacted":1,"closed":3}` across all enquiries. Empty counts are zero. |
+| GET /api/v1/admin/enquiries/:id | Returns `{enquiry}` with full admin details. |
+| PATCH /api/v1/admin/enquiries/:id/status | Accepts only `{"status":"CONTACTED"}` or another valid status. Returns `{enquiry}` with full details. |
+| PATCH /api/v1/admin/enquiries/:id/notes | Accepts only `{"adminNotes":"Follow up next week"}`, up to 4000 trimmed characters. Empty string clears notes. Returns `{enquiry}` with full details. |
+
+List items include id, name, email, contactNumber, status, contactedAt, closedAt, createdAt and updatedAt. Full details add description and adminNotes. Pagination includes page, limit, total and pages. Only the list accepts query parameters.
+
+NEW can advance to CONTACTED or CLOSED. CONTACTED can advance to CLOSED. Repeating the current status preserves timestamps. Direct closure leaves contactedAt null. Invalid input returns 400, unauthenticated access 401, forbidden requests 403, unknown records 404 and backward transitions 409.
+
+GET /api/v1/admin/dashboard/summary includes the same counts under `enquiries` in the existing dashboard snapshot. Enquiries are independent of client and inventory counts.

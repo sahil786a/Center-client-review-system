@@ -58,3 +58,19 @@ export function profileWarning(client: Target, count: number) {
   if (!client.activeImportBatchId) return { inventoryState: "NOT_IMPORTED", inventoryWarning: null };
   return { inventoryState: inventoryState(count), inventoryWarning: warning(count) };
 }
+
+export async function notificationSummary(filter: Record<string, unknown>, session: ClientSession | null = null) {
+  const [summary] = await Notification.aggregate([
+    { $match: filter },
+    { $group: {
+      _id: null,
+      total: { $sum: 1 },
+      active: { $sum: { $cond: [{ $eq: ["$status", "ACTIVE"] }, 1, 0] } },
+      resolved: { $sum: { $cond: [{ $eq: ["$status", "RESOLVED"] }, 1, 0] } },
+      unread: { $sum: { $cond: [{ $eq: ["$readAt", null] }, 1, 0] } },
+      critical: { $sum: { $cond: [{ $eq: ["$severity", "CRITICAL"] }, 1, 0] } },
+    } },
+    { $project: { _id: 0 } },
+  ]).session(session);
+  return summary ?? { total: 0, active: 0, resolved: 0, unread: 0, critical: 0 };
+}

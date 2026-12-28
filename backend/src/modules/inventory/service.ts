@@ -72,19 +72,27 @@ export async function inventorySnapshot(client: ClientRecord, session: ClientSes
   if (category && !rows.length) throw missing();
   const grouped = await ReviewDraft.aggregate<{ _id: string; total: number; used: number }>([
     { $match: { ...scope, ...(category && { category }), ...(language && { language }) } },
-    { $group: { _id: "$category", total: { $sum: 1 }, used: { $sum: { $cond: ["$isUsed", 1, 0] } } } },
+    groupDrafts,
   ]).session(session);
+  return { ...versionInfo, ...inventoryTotals(client.status, rows, grouped) };
+}
+
+export const groupDrafts = { $group: { _id: "$category", total: { $sum: 1 }, used: { $sum: { $cond: ["$isUsed", 1, 0] } } } };
+
+export function inventoryTotals(status: ClientRecord["status"],
+  rows: { categoryId: string; name?: string; enabled: boolean }[],
+  grouped: { _id: string; total: number; used: number }[]) {
   const counts = new Map(grouped.map(row => [row._id, row]));
   let total = 0, used = 0, available = 0;
   const categories = rows.map(({ categoryId, name, enabled }) => {
     const count = counts.get(categoryId) ?? { total: 0, used: 0 };
-    const free = enabled && client.status === "ACTIVE" ? count.total - count.used : 0;
+    const free = enabled && status === "ACTIVE" ? count.total - count.used : 0;
     total += count.total;
     used += count.used;
     available += free;
     return { categoryId, name, enabled, ...stats(count.total, count.used, free) };
   });
-  return { ...versionInfo, ...stats(total, used, available), categories };
+  return { ...stats(total, used, available), categories };
 }
 
 export function updateCategory(clientId: unknown, key: unknown, body: unknown, by: Actor) {

@@ -129,3 +129,19 @@ passes to cover every client. Shutdown stops scheduling and drains in-flight wor
 Append-only Super Admin activity uses a required clientId (Client ObjectId), action enum, actorType SUPER_ADMIN, actorId (Admin string ID), server requestId, createdAt, private retryKey and strict metadata. Metadata stores only edited field names and optional ObjectId references to a category row, batch or reset event. Category references can outlive replaced rows. No prior activity is inferred or backfilled.
 
 Startup creates indexes on (clientId, createdAt descending, _id descending), (clientId, action, createdAt descending, _id descending) and unique retryKey. The key hashes the operation scope and UUID, defaulting to the server request ID. Activity commits with the associated mutation. Archive and replacement retain history. Existing import_batches supply attempts and outcomes, prompt_events retain usage and resets, and notifications retain alert history. Profile reads share one snapshot.
+
+## CCRS-011 — Dashboard indexes
+
+Added two non-unique activity_logs indexes for global newest-first pagination, `{createdAt: -1, _id: -1}` and `{action: 1, createdAt: -1, _id: -1}`. Client-specific history indexes remain in place. The dashboard uses existing clientId and batchId index prefixes for categories and review_drafts. It creates no dashboard collection or additional event records.
+
+## CCRS-012 — enquiries
+
+Centralized enquiries have no client reference. Required strings are name, email, contactNumber and description. Status defaults to NEW and advances to CONTACTED or CLOSED via atomic conditional updates. adminNotes defaults to an empty string. contactedAt and closedAt default to null and use database time on the corresponding transition. Mongoose maintains createdAt and updatedAt.
+
+The private immutable submissionKey is an HMAC-SHA256 digest of the normalized submission and fixed ten-minute time bucket. The unique index enforces deduplication across concurrent inserts. Records do not expire when the bucket changes.
+
+- `{createdAt: -1, _id: -1}` supports chronological pagination.
+- `{status: 1, createdAt: -1, _id: -1}` supports status-filtered pagination and summary aggregation.
+- `{submissionKey: 1}` is unique.
+
+Startup creates these indexes after the database isolation check. No automatic conversion into client records occurs.

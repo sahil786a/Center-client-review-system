@@ -1,3 +1,4 @@
+import { notificationSummary } from "./service.js";
 import { Router } from "express";
 import { Types } from "mongoose";
 import { z } from "zod";
@@ -50,19 +51,7 @@ export function notificationRoutes(config: AuthConfig) {
 
   router.get("/summary", async (req, res) => {
     const filter = match(validate(filters, req.query));
-    const [summary] = await Notification.aggregate([
-      { $match: filter },
-      { $group: {
-        _id: null,
-        total: { $sum: 1 },
-        active: { $sum: { $cond: [{ $eq: ["$status", "ACTIVE"] }, 1, 0] } },
-        resolved: { $sum: { $cond: [{ $eq: ["$status", "RESOLVED"] }, 1, 0] } },
-        unread: { $sum: { $cond: [{ $eq: ["$readAt", null] }, 1, 0] } },
-        critical: { $sum: { $cond: [{ $eq: ["$severity", "CRITICAL"] }, 1, 0] } },
-      } },
-      { $project: { _id: 0 } },
-    ]);
-    res.json(summary ?? { total: 0, active: 0, resolved: 0, unread: 0, critical: 0 });
+    res.json(await notificationSummary(filter));
   });
 
   router.patch("/read-all", protect, async (req, res) => {
