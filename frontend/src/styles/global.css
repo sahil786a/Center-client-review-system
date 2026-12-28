@@ -1,0 +1,39 @@
+@import "tailwindcss";
+
+@theme static {
+  --color-primary: #18181b;
+  --color-background: #fafafa;
+  --color-surface: #ffffff;
+  --color-border: #e4e4e7;
+  --color-text: #18181b;
+  --color-muted: #71717a;
+  --color-success: #16a34a;
+  --color-warning: #d97706;
+  --color-danger: #dc2626;
+  --color-information: #2563eb;
+  --font-sans: Inter, system-ui, sans-serif;
+  --radius-ui: 8px;
+  --spacing-sidebar: 248px;
+  --spacing-header: 64px;
+  --spacing-control: 40px;
+  --spacing-row: 52px;
+  --spacing-content: 24px;
+}
+
+@layer base {
+  body { @apply bg-background text-text font-sans antialiased; }
+  :focus-visible { outline: 2px solid var(--color-information); outline-offset: 2px; }
+  button:enabled { cursor: pointer; }
+  :disabled { cursor: not-allowed; opacity: .55; }
+}
+
+@layer components {
+  .field {
+    @apply w-full min-w-0 rounded-ui border border-muted bg-surface px-3 text-base placeholder:text-muted sm:text-sm;
+  }
+  .field[aria-invalid="true"] { @apply border-danger; }
+  .data-table :is(th, td) { @apply h-row border-b border-border px-4 text-left; }
+  .data-table th { @apply bg-background font-medium text-zinc-700; }
+  .data-table tbody tr:last-child td { border-bottom: none; }
+  dialog::backdrop { background: rgb(24 24 27 / 40%); }
+}

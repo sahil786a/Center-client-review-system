@@ -293,3 +293,25 @@ The unchanged paging guard interrupted the third local Stage 1 run after 6.66 of
 ## CCRS-013D — Complete
 
 [Final backend audit](FINAL_BACKEND_AUDIT.md) and [frontend integration guide](FRONTEND_INTEGRATION_GUIDE.md) cover 41 endpoints. Production now rejects the dedicated load-test database. Typecheck, build, 156/156 tests across 17 suites and git diff --check passed. Ready for frontend integration. Production approval remains pending the deployment gates. CCRS-013C remains deferred due to host paging. CCRS-013 stays open.
+
+## CCRS-F001 — Complete
+
+[Frontend foundation](FRONTEND_ARCHITECTURE.md) provides 11 placeholder routes, Not Found, application providers, validated environment configuration and HTTP transport. Admin routes are unprotected placeholders. Frontend typecheck, build, lint and 28/28 tests across three suites passed. API requests were intercepted locally. CCRS-013C remains deferred and CCRS-013 remains open.
+
+## CCRS-F002 — Complete
+
+[Design system](DESIGN_SYSTEM.md) includes Tailwind theme tokens, reusable typed controls, display components, overlays, toast styling and a development-only showcase at /dev/components. Typecheck, production build, ESLint, 38/38 tests across four suites and whitespace checks passed. Browser visual review and native dialog focus behavior remain manual checks. Admin layout remains reserved for CCRS-F004.
+
+## CCRS-F003 — Complete
+
+Super Admin login, protected routing, session restoration, coordinated refresh and sign-out are implemented. Typecheck, production build, ESLint, 58/58 frontend tests across six suites and whitespace checks passed. The original 38 tests remain covered with admin route fixtures updated for authentication.
+
+Live verification used an isolated Chrome profile on localhost ports 5173 and 5000. Anonymous navigation redirected to login. Login returned 204 and /auth/me returned 200. Both cookies were HttpOnly and SameSite=Strict. Protected return navigation, restoration and authenticated login redirect passed. Removing only the isolated browser's access cookie simulated expiry. Two tabs recovered with one successful refresh (204) and both profile reads returned 200. Logout returned 204, both tabs reached login and a protected reload received 401 for profile and refresh. The verification session was revoked and the temporary profile removed. No backend changes.
+
+## CCRS-F004 — Complete
+
+AdminLayout now wraps authenticated admin pages with responsive navigation, breadcrumbs, session identity and sign-out. Typecheck, build and lint passed. Vite warned about the 504.16 kB main chunk. The first run passed 61/65 tests. After naming the admin header, both affected suites passed all 18 tests with one worker, covering all 65 tests across runs. Drawer tests simulate the dialog API in jsdom.
+
+## CCRS-F005 — Complete
+
+Dashboard summary, recent activity and inventory alerts rendered in an authenticated local Chrome session. All three GET requests returned 200 with private, no-store caching. Logout returned 204. No business data was changed. Lint passed. After correcting a test fixture, the production build including typechecking passed and the dashboard suite passed 3/3. All 65 previous tests passed in the full run. Vite reported the 513.50 kB main chunk warning.

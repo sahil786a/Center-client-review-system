@@ -1,6 +1,6 @@
 # Frontend integration guide
 
-Use the API origin plus `/api/v1` and the suffix below. See the [API contract](API_CONTRACT.md) for field limits, enums, error codes and full response shapes. The browser route `/r/:publicId` belongs to the frontend. No frontend is implemented here.
+Use the API origin plus `/api/v1` and the suffix below. See the [API contract](API_CONTRACT.md) for field limits, enums, error codes and full response shapes. The browser route `/r/:publicId` belongs to the frontend. The current frontend implements authentication and route protection. Feature and public QR screens are placeholders.
 
 ## Endpoint inventory
 
@@ -69,7 +69,9 @@ if (login.status === 204) {
 
 - Include credentials on every admin and auth call. Login returns no tokens in JSON. Cookies are HttpOnly, SameSite=Strict and Path=/. Production adds Secure and prefixes access and refresh with `__Host-`. Keep credentials out of storage, URLs and logs.
 - On bootstrap read `/auth/me`. Example response `{"admin":{"id":"super-admin","email":"admin@example.org","role":"SUPER_ADMIN"}}`.
-- Access lasts up to ten minutes. On protected-route 401, serialize one POST to `/auth/refresh` across tabs with the CSRF header and no body. Rotation keeps the original seven-day deadline. Reusing a refresh token revokes the session. After 204 retry the rejected request once. Never loop on auth failures. On failed refresh return to login. Logout via POST with the same header, then clear private UI state.
+- Access lasts up to ten minutes. On protected-route 401, serialize one POST to `/auth/refresh` across tabs with the CSRF header and no body. Rotation keeps the original seven-day deadline. Reusing a refresh token revokes the session. After 204 confirm the profile and retry only a rejected admin GET once. Never automatically replay a mutation. Check current state before asking for a new submission. A refresh 401 returns to login. Connectivity failures require retry and do not prove session expiry. Logout via POST with the same header, then clear private UI state.
+
+The React app handles these steps in src/features/auth. Use the shared api client for admin requests. Do not install additional refresh interceptors. On /admin/login, authenticated visitors return to an allowlisted internal destination or /admin/dashboard. Session checks run only under /admin. Web Locks coordinate rotations across same-origin tabs. If unavailable, sign in again on access expiry. BroadcastChannel communicates session changes where supported. No password or token is persisted by frontend code.
 
 ## Dashboard and clients
 

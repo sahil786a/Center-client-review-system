@@ -169,3 +169,23 @@ Recorded local CPU, memory, paging and disk observations, per-endpoint p50/p95/p
 ## CCRS-013D — Backend code and documentation audit
 
 Blocked ccrs_loadtest in production before database initialization and extended isolation regression coverage. Reconciled 41 endpoints without changing HTTP behavior. Added frontend and audit guides, clarified import compatibility and updated setup, security and deployment instructions. Typecheck, build, 156 tests in 17 suites and whitespace checks passed. No load retry. CCRS-013C remains deferred and CCRS-013 open.
+
+## CCRS-F001 — Frontend foundation
+
+Replaced Vite demo content with placeholder routes and a root error boundary. Integrated Tailwind v4, React Router, Query, Hot Toast, Zod and Axios with scoped credentials and CSRF headers. Removed unused Vite devtools packages. Added frontend configuration examples, architecture documentation and 28 passing Vitest tests. Authentication and feature screens remain pending.
+
+## CCRS-F002 — Frontend design system
+
+Added shared Tailwind tokens, form controls, status and data displays, keyboard-accessible overlays, toast styling and a development-only component gallery. Added ten component tests alongside the existing 28. No new dependencies or backend changes.
+
+## CCRS-F003 — Super Admin authentication
+
+Added responsive login, accessible validation, protected admin routes, safe return navigation, single-flight refresh with cross-tab coordination, GET-only bounded replay and sign-out cache cleanup. Public routes remain independent. Added 20 tests and verified the cookie lifecycle in a two-tab development browser session.
+
+## CCRS-F004 — Admin layout and navigation
+
+Added the collapsible sidebar, mobile drawer, header, profile and notification link to the authenticated outlet. Preserved public and login routes. Added seven navigation tests and scoped authentication assertions to page headings. No notification requests or dashboard data added.
+
+## CCRS-F005 — Admin dashboard
+
+Replaced the dashboard placeholder with a lazy-loaded overview of clients, prompts, inventory health, notifications and enquiries. Added separate queries with 30-second freshness, independent retries, paginated inventory alerts and activity, client profile links and Add Client navigation. Added three dashboard tests and isolated existing route tests from live dashboard traffic.
