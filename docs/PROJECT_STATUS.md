@@ -237,3 +237,9 @@ access returned 401. Fixtures stayed in memory. No application changes needed.
 ## CCRS-010 — Implemented
 
 Added tenant-scoped admin activity and import history, archived read access and expanded profile snapshots. Typecheck and build passed. All 110 tests passed across 14 suites, including the previous 103. Database operations and transaction rollback were mocked. Live MongoDB index creation and rollback remain unverified for this task.
+
+## CCRS-010 — Final live verification
+
+Verified the running server against ccrs_development using real HTTP and MongoDB. Health and readiness returned 200. Both clients in the final run had isolated histories. All 14 activity actions, profile and category counts, permanent QR identity, prompt events, notification resolution, historical imports, pagination, action and date filters, safe metadata, model append-only enforcement, authorization and archived reads passed. Invalid mutations left no successful entry. A repeated key with changed input returned 409 and rolled back the name change with one original activity.
+
+Confirmed _id, client chronology, client/action chronology and unique retryKey indexes. All four verification runs archived their dummy pairs, cleared logos and revoked verification sessions. No temporary files were needed. Typecheck, build and all 111 automated tests passed across 14 suites.

@@ -125,3 +125,7 @@ alerts resolved and revoked the verification session. No code fixes required.
 ## CCRS-010 — Client activity and profile history
 
 Added transactional append-only activity, optional UUID retry protection, paginated activity and import history, archived profile opt-in and current inventory, category, warning and history summaries. Existing prompt and notification histories remain separate. Typecheck, build and 110 automated tests passed with mocked database access.
+
+## CCRS-010 — Live retry correction
+
+Disabled version tracking on the strict activity metadata subdocument. Mongoose rollback previously tried to restore an undeclared __v and masked duplicate-key conflicts with HTTP 500. Added a regression test exercising Mongoose session rollback with mocked writes. Live verification confirmed HTTP 409, unchanged client data and no duplicate activity. Typecheck, build and 111 tests passed.

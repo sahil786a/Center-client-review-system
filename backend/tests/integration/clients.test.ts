@@ -404,6 +404,23 @@ describe("admin client history", () => {
     expect(res.text).not.toContain("private");
   });
 
+  it("preserves the conflict during Mongoose rollback of strict activity metadata", async () => {
+    // Exercise real session bookkeeping without opening a database connection.
+    vi.mocked(mongoose.connection.transaction).mockRestore();
+    const driver = new mongoose.mongo.MongoClient("mongodb://127.0.0.1:27017");
+    try {
+      vi.spyOn(mongoose.connection, "startSession").mockResolvedValue(driver.startSession());
+      vi.spyOn(collection, "findOneAndUpdate").mockResolvedValue(row);
+      vi.mocked(Activity.collection.insertOne).mockRejectedValueOnce(
+        Object.assign(new Error("duplicate"), { code: 11000 }));
+      const res = await patch(path).set("Idempotency-Key", crypto.randomUUID())
+        .send({ businessName: "Retry" }).expect(409);
+      expect(res.body.error.code).toBe("DUPLICATE_OPERATION");
+    } finally {
+      await driver.close();
+    }
+  });
+
   it("blocks edits and deletion of history", async () => {
     await expect(Activity.updateOne({}, { action: "CLIENT_CREATED" })).rejects.toThrow("append-only");
     await expect(Activity.deleteMany({})).rejects.toThrow("append-only");

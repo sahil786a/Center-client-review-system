@@ -8,12 +8,13 @@ export const actions = [
 ] as const;
 export const fields = ["ownerName", "businessName", "googleReviewUrl", "name", "enabled"] as const;
 
+// Transaction rollback must not restore an undeclared __v on strict metadata.
 const metadata = new Schema({
   fields: { type: [String], enum: fields, default: undefined },
   batchId: Schema.Types.ObjectId,
   categoryRef: Schema.Types.ObjectId,
   resetEventId: Schema.Types.ObjectId,
-}, { _id: false, strict: "throw" });
+}, { _id: false, versionKey: false, strict: "throw" });
 
 const schema = new Schema({
   clientId: { type: Schema.Types.ObjectId, ref: "Client", required: true },
