@@ -22,3 +22,17 @@ it("accepts only the dedicated effective database for development", async () => 
   connection.mockReturnValue({ name: "ccrs_development" } as mongoose.Connection);
   await expect(connectDatabase("mongodb://localhost/ccrs_development", "development")).resolves.toBeUndefined();
 });
+
+it("rejects development, default and system database targets in production before initialization", async () => {
+  vi.spyOn(mongoose, "connect").mockResolvedValue(mongoose);
+  const disconnect = vi.spyOn(mongoose, "disconnect").mockResolvedValue(undefined);
+  const connection = vi.spyOn(mongoose, "connection", "get");
+  const blocked = ["ccrs_development", "CCRS_DEVELOPMENT", "ccrs_loadtest", "CCRS_LOADTEST", "test", "admin", "config", "local"];
+  for (const name of blocked) {
+    connection.mockReturnValue({ name } as mongoose.Connection);
+    await expect(connectDatabase("mongodb://localhost/" + name, "production")).rejects.toThrow("isolation");
+  }
+  connection.mockReturnValue({ name: "dedicated_example" } as mongoose.Connection);
+  await expect(connectDatabase("mongodb://localhost/dedicated_example", "production")).resolves.toBeUndefined();
+  expect(disconnect).toHaveBeenCalledTimes(blocked.length);
+});

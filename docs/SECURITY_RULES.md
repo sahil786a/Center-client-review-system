@@ -105,7 +105,7 @@ produce only one usage event per draft and epoch. Do not infer publication
 from opening Google, copying text or recording prompt usage. Offer the direct
 Google link for every active business without requiring positive feedback.
 
-The in-process IP limits are 60 public requests, 10 selections and 15 usage
+The in-process IP limits are 60 public QR API requests, 10 selections and 15 usage
 submissions per minute. Configure a shared edge limiter for multiple instances
 and validate trusted proxy settings before relying on forwarded IPs.
 
@@ -128,3 +128,9 @@ Restrict profile and history reads to Super Admin. Scope each query to the valid
 Public submission accepts only strict JSON input under a dedicated body and per-IP attempt limit. The limiter is process-local. Public retries within a fixed ten-minute bucket return the same generic success response. Matching submissions on opposite sides of a bucket boundary can create separate enquiries.
 
 Keep contact details, descriptions, private notes and search strings out of logs, including proxy query logs. Never expose submission keys in DTOs. The public endpoint offers no read or management capabilities. Only the Super Admin may access stored enquiries. Admin updates require Origin and CSRF checks. Use literal escaped search, explicit update fields, conditional status writes and no-store responses. Dashboard integration exposes aggregate counts only.
+
+## CCRS-013A — Production safeguards
+
+The shared server and seed connection guard also rejects ccrs_development, ccrs_loadtest, test, admin, config and local in production, case-insensitively. Confirm the intended database name and deployment-specific grants independently. Keep the database identity scoped to CCRS and restrict activity records to append and read operations. Use authenticated TLS and a transaction-capable database.
+
+Keep no-store on admin and authentication responses including early failures. Verify proxy cache behavior, same-site HTTPS cookies and effective client IPs before release. Keep process-local limiter limitations, durable logo storage, log redaction and database role evidence on the release checklist in [SECURITY_AUDIT.md](SECURITY_AUDIT.md).

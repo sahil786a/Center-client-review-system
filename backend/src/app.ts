@@ -32,6 +32,11 @@ export function createApp(config: AppConfig, storage = localLogos()) {
     },
   }));
   app.use(helmet());
+  // Cover early authentication failures and JSON parser errors as well as successful responses.
+  app.use(["/api/v1/admin", "/api/v1/auth"], (_req, res, next) => {
+    res.set("Cache-Control", "private, no-store");
+    next();
+  });
   app.use("/api/v1/public/enquiries", publicEnquiries(config));
   app.use("/api/v1/public/clients", publicRoutes(config));
   app.use(cors({ origin: [config.CORS_ORIGIN], credentials: true, allowedHeaders: ["Content-Type", "X-CSRF-Protection", "X-Import-Confirmation", "X-Preview-Digest", "Idempotency-Key"] }));

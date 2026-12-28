@@ -153,3 +153,41 @@ it.each(["login", "refresh", "logout"])("checks CSRF and origin on %s", async pa
   await request(app).post(url).set("X-CSRF-Protection", "1").expect(403);
   await post(path).set("Origin", "https://evil.example").expect(403);
 });
+
+const id = "0123456789abcdef01234567";
+const client = "clients/" + id;
+const adminPaths = {
+  get: [
+    "clients", client, client + "/activity", client + "/imports", client + "/categories",
+    client + "/inventory", client + "/qr", "notifications", "notifications/summary",
+    "dashboard/summary", "dashboard/activity", "dashboard/inventory-alerts",
+    "enquiries", "enquiries/summary", "enquiries/" + id,
+  ],
+  post: ["clients", client + "/logo", client + "/imports/preview", client + "/imports/replace",
+    client + "/inventory/reset"],
+  patch: [client, client + "/status", client + "/categories/service", "notifications/read-all",
+    "notifications/" + id + "/read", "enquiries/" + id + "/status", "enquiries/" + id + "/notes"],
+  delete: [client, client + "/logo"],
+};
+
+it.each(["get", "post", "patch", "delete"] as const)("checks every admin %s boundary", async method => {
+  const cookie = cookies(await login());
+  for (const path of adminPaths[method]) {
+    const call = () => request(app)[method]("/api/v1/admin/" + path);
+    await call().expect(401).expect("Cache-Control", /no-store/);
+    state.admin.role = "other";
+    await call().set("Cookie", cookie).set("Origin", origin).set("X-CSRF-Protection", "1").expect(403);
+    state.admin.role = "SUPER_ADMIN";
+    if (method !== "get") {
+      await call().set("Cookie", cookie).set("Origin", origin).expect(403);
+      await call().set("Cookie", cookie).set("Origin", "https://other.example")
+        .set("X-CSRF-Protection", "1").expect(403);
+    }
+  }
+});
+
+it("prevents caching of private parser errors before route middleware", async () => {
+  for (const path of ["/api/v1/admin/clients", "/api/v1/auth/login"]) {
+    await request(app).post(path).type("json").send("{").expect(400).expect("Cache-Control", /no-store/);
+  }
+});

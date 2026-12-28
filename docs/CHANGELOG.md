@@ -145,3 +145,27 @@ Added rate-limited public submission, normalized duplicate protection, protected
 ## CCRS-012 — Live verification
 
 Verified all six enquiry endpoints, dashboard integration, unique submission protection and query plans on ccrs_development. No code changes were needed. Matching submissions across fixed ten-minute bucket boundaries can create separate records. The five-attempt limit per IP per 15 minutes is local to each server process, resets on restart and is not shared between replicas. Synthetic records and the verification session were cleaned up. Typecheck, build and all 144 automated tests passed.
+
+## CCRS-013A — Backend security audit
+
+Hardened production database selection for server and seed. Applied private no-store headers before admin and authentication request parsing. Added six regression cases covering the admin route matrix, private parser errors and production database boundaries. Existing API paths, payloads and status codes are unchanged. Typecheck, build and all 150 tests passed. No dependency changes were required.
+
+## CCRS-013B — Backend integration verification
+
+Added a reusable development-only HTTP and MongoDB runner and integration report. Verified lifecycle workflows, competing writes, real transaction rollback, simulated storage failure and startup reconciliation in an isolated process. Corrected the runner's logo URL handling. No backend code changes were needed. Synthetic client archives and session and enquiry cleanup were verified. All 150 automated tests passed.
+
+## CCRS-013C — Load-test preparation
+
+Added staged synthetic fixtures, mixed authenticated and public HTTP traffic, telemetry, database checks and run-scoped cleanup. Added six offline tests and included the harness in TypeScript compilation. Live testing stopped before seeding because capacity and isolation prerequisites were unavailable. No benchmark or backend optimization is claimed.
+
+## CCRS-013C — Local load-test samples
+
+Restricted the harness to IPv4 loopback, ccrs_loadtest and single-node rs0. Added transaction and host resource checks, executionStats for the dashboard and post-stop reconciliation when resources allow. Recorded two interrupted Stage 1 samples, including 429s and host swap pressure. No backend optimization or Atlas changes. Typecheck, build and 156 automated tests passed.
+
+## CCRS-013C — Stage 1 retry evidence
+
+Recorded local CPU, memory, paging and disk observations, per-endpoint p50/p95/p99, separate summary and inventory-alert execution plans, and post-stop reconciliation. Sustained swap growth interrupted the five-user run. No code, guard, index or API changes. Local cleanup independently verified.
+
+## CCRS-013D — Backend code and documentation audit
+
+Blocked ccrs_loadtest in production before database initialization and extended isolation regression coverage. Reconciled 41 endpoints without changing HTTP behavior. Added frontend and audit guides, clarified import compatibility and updated setup, security and deployment instructions. Typecheck, build, 156 tests in 17 suites and whitespace checks passed. No load retry. CCRS-013C remains deferred and CCRS-013 open.

@@ -1,6 +1,25 @@
+# Backend API contract
+
+See the [41-route inventory](FRONTEND_INTEGRATION_GUIDE.md) for paths relative to `/api/v1`. Successful JSON reads return 200 unless specified. A 204 has no body. The default JSON parser allows 100 KiB. Public routes and multipart uploads have separate limits below. Expect 400 for malformed JSON, 413 for excess bytes and 415 for unsupported JSON charset or encoding. Unexpected server errors return a generic 500.
+
+Example error envelope for an unavailable database
+
+```json
+{"error":{"code":"DATABASE_UNAVAILABLE","message":"Database unavailable","requestId":"example-request-id"}}
+```
+
+## CCRS-002 — Health
+
+- `GET /api/v1/health` returns 200 with `{"status":"ok"}`.
+- `GET /api/v1/health/ready` returns 200 with `{"status":"ready"}` when Mongoose reports a connected state and 503 DATABASE_UNAVAILABLE otherwise.
+
+Both probes are unauthenticated. Readiness does not run a transaction.
+
 ## CCRS-003 — Super Admin authentication
 
-All POST requests require the configured Origin and `X-CSRF-Protection: 1`.
+Login accepts only email (trimmed, lowercased, maximum 254 characters) and password (nonempty, maximum 72 UTF-8 bytes). Login is limited to ten attempts per IP per process per fifteen minutes. Access lasts up to ten minutes within a fixed seven-day refresh session. Cookies access and refresh are HttpOnly, SameSite=Strict and Path=/. Production adds Secure and the __Host- name prefix.
+
+All authentication POST requests require the configured Origin and `X-CSRF-Protection: 1`.
 Use credentialed browser requests and JSON bodies. The server sets HttpOnly
 cookies on login and refresh. Successful mutations return 204 with no body.
 
@@ -20,14 +39,14 @@ Serialize refresh requests across tabs. Replaying an old refresh revokes the ses
 
 All routes under `/api/v1/admin/clients` require a Super Admin access cookie.
 POST, PATCH and DELETE also require the configured Origin and
-`X-CSRF-Protection: 1`. Use JSON for request bodies. The path parameter
+`X-CSRF-Protection: 1`. Use JSON except for multipart uploads. The path parameter
 `:id` is the 24-character MongoDB ObjectId returned as `id`.
 
 | Method and relative path | Input | Response |
 | --- | --- | --- |
 | POST / | ownerName, businessName, googleReviewUrl | 201 with client |
 | GET / | Optional page, limit, search, status | 200 with clients and pagination |
-| GET /:id | None | 200 with client |
+| GET /:id | Optional includeArchived=true or false | 200 with client |
 | PATCH /:id | At least one creation field | 200 with client |
 | PATCH /:id/status | status of ACTIVE or INACTIVE | 200 with client |
 | DELETE /:id | None | 204 after archiving |
@@ -35,10 +54,10 @@ POST, PATCH and DELETE also require the configured Origin and
 Owner and business names are trimmed with limits of 120 and 160 characters.
 Supported HTTPS review links are `g.page/r/<code>/review` and
 `search.google.com/local/writereview?placeid=<place-id>`. Validation checks
-link format only. Unknown body and query fields are rejected.
+link format only. Send only documented fields. Validated objects reject unknown keys. Unused inputs may be ignored.
 
 A client contains id, clientId, publicId, ownerName, businessName, slug,
-googleReviewUrl, logoUrl, status, createdAt, updatedAt and deletedAt.
+googleReviewUrl, logoUrl, publicUrl, status, createdAt, updatedAt and deletedAt.
 New clients are ACTIVE with null logoUrl and deletedAt. Renaming regenerates
 the slug and preserves both generated identifiers.
 
@@ -48,8 +67,8 @@ total and pages. Search matches literal case-insensitive substrings in ownerName
 businessName or clientId (up to 100 characters). Archived clients appear only
 with status=ARCHIVED. ACTIVE and INACTIVE filters are also supported.
 
-Invalid inputs return 400. Missing or archived targets return 404 for details
-and mutations. Exhausted identifier retries return 409. Authentication and
+Invalid inputs return 400. Missing or archived targets return 404 for default details
+and mutations. See CCRS-010 for authorized archived reads. Exhausted identifier retries return 409. Authentication and
 authorization failures return 401 and 403 respectively.
 
 ## CCRS-005 — Client logos and QR downloads
@@ -75,8 +94,7 @@ The nullable logoUrl is an API-relative path. Public GET requests to
 404 for missing, detached or archived assets. No session is required.
 
 The downloadable QR is a 1024 × 1024 PNG with a four-module margin and level H
-error correction. Its destination stays fixed through client edits. The public
-review page is outside this release.
+error correction. Its destination stays fixed through client edits. The frontend must implement the landing page using the CCRS-008 APIs.
 
 ## CCRS-006 — Inventory imports
 
@@ -85,7 +103,7 @@ and `X-CSRF-Protection: 1`. Use multipart/form-data with a single `file` part
 of type application/json. Use a simple .json filename starting with a letter
 or digit and containing only ASCII letters, digits, spaces, underscores or
 hyphens before the extension (up to 120 characters). See the
-[JSON contract](JSON_IMPORT_FORMAT.md).
+[JSON contract](JSON_IMPORT_FORMAT.md) for the 10 MiB file limit and schema.
 
 1. POST `/api/v1/admin/clients/:id/imports/preview` with the client's internal
    ObjectId. A 200 response includes valid, totalDrafts, validRecords,
@@ -155,8 +173,7 @@ Invalid input returns 400, authentication or CSRF failures 401 or 403, and
 unknown or archived clients or missing category targets 404. A replaced batch
 or repeated reset with an old epoch returns 409.
 
-Selection and usage tracking are internal services only. No public routes
-were added.
+The public routes in CCRS-008 call these services using selection-specific authorization.
 
 ## CCRS-008 — Permanent QR page APIs
 
@@ -211,7 +228,7 @@ a published Google review.
 
 Errors use the standard error envelope. On 403 or 409 discard the selection
 and request fresh prompts. Do not automatically retry usage. Per IP and
-server process, limits are 60 public requests per minute overall, 10 prompt
+server process, limits are 60 public client requests per minute overall, 10 prompt
 selections per minute and 15 usage submissions per minute.
 
 ## CCRS-009 — Super Admin notifications
@@ -249,12 +266,12 @@ LOW or EXHAUSTED. Otherwise the warning is null.
 | State | Condition | Type and severity |
 | --- | --- | --- |
 | NOT_IMPORTED | Active client without an active import | None |
-| SUPPRESSED | Inactive client | None |
+| SUPPRESSED | Inactive or archived client | None |
 | NORMAL | More than 100 available prompts | None |
 | LOW | 1 through 100 available prompts | INVENTORY_LOW, WARNING |
 | EXHAUSTED | Imported inventory with zero available prompts | INVENTORY_EXHAUSTED, CRITICAL |
 
-Archived clients retain the existing 404 behavior. Public QR responses never
+Archived details require includeArchived=true. Public QR responses never
 include these admin fields.
 
 ## CCRS-010 — Super Admin client history
@@ -264,7 +281,7 @@ All paths below start with `/api/v1/admin/clients/:id`. Use the 24-hex internal 
 - `GET /activity` returns `{activities, pagination}`. Each item has `id, action, actorType, actorId, requestId, createdAt, metadata`. Metadata may contain `fields, categoryRef, batchId, resetEventId`. The optional exact `action` filter accepts CLIENT_CREATED, PROFILE_UPDATED, CLIENT_ACTIVATED, CLIENT_DEACTIVATED, CLIENT_ARCHIVED, LOGO_UPLOADED, LOGO_REPLACED, LOGO_REMOVED, CATEGORY_UPDATED, CATEGORY_ENABLED, CATEGORY_DISABLED, INVENTORY_IMPORTED, INVENTORY_REPLACED or INVENTORY_RESET. Combined category edits use the availability action and list both field names.
 - `GET /imports` returns `{imports, pagination}`. Each item has `batchId, outcome, recordCount, categoryCounts, createdAt, completedAt`. Each category count has `categoryId, count`. Filter by optional `outcome` of PENDING, SUCCEEDED, FAILED or CONFLICT.
 - Both histories include archived clients. Optional `page` (1–100000, default 1), `limit` (1–100, default 20), `from` (inclusive) and `to` (exclusive) apply to both. Supply ISO datetimes with Z or offset, from before to. Sort by creation time then ObjectId descending. Pagination contains `page, limit, total, pages`.
-- `GET /api/v1/admin/clients/:id` returns `{client}`. Optional `includeArchived=true|false` defaults to false. Existing details including logoUrl, publicUrl (permanent QR destination), inventoryState and inventoryWarning now include `inventory` (batchId, epoch, total, used, available, state, categories with categoryId, name, enabled and the same counts and state), `importSummary` (total attempts, successful count as `successful`, latestAttemptAt and latestSuccessAt) and `latestActivity`. Missing dates and latest activity are null. Use inventoryState to distinguish NOT_IMPORTED and SUPPRESSED from exhaustion. Usage counts measure prompt use only.
+- `GET /api/v1/admin/clients/:id` returns `{client}`. Optional `includeArchived=true|false` defaults to false. Existing details including logoUrl, publicUrl (permanent QR destination), inventoryState and inventoryWarning now include `inventory` (batchId, epoch, total, used, available, state, categories with categoryId, name, enabled and the same counts and state), `importSummary` (total, successful, latestAttemptAt and latestSuccessAt) and `latestActivity`. Missing dates and latest activity are null. Use inventoryState to distinguish NOT_IMPORTED and SUPPRESSED from exhaustion. Usage counts measure prompt use only.
 
 Invalid IDs, unknown parameters and invalid filters return 400. Missing sessions return 401, forbidden access 403 and unknown clients or excluded archives 404. Archived access is read-only.
 

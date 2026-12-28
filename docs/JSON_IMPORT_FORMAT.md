@@ -52,3 +52,7 @@ does not establish that a Google review was published.
 
 See [preview and replacement](API_CONTRACT.md#ccrs-006--inventory-imports).
 Confirming a zero-draft inventory clears existing drafts for that client.
+
+## Browser compatibility
+
+Prefer short ASCII identifiers using letters, digits, underscores and hyphens, for example food_experience and HS0001. Preview validates nonblank identifiers without the downstream size constraints. Public category queries allow up to 256 characters without control characters. Avoid dot path segments. Long draft identifiers can make an issued usage token exceed the 8192-character submission limit. These are integration constraints. The import schema has not changed.

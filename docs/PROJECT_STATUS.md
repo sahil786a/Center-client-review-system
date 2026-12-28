@@ -269,3 +269,27 @@ Two sequential submissions for one synthetic enquiry and three concurrent submis
 MongoDB executionStats on two records showed chronological index use for list and search, the status/chronology index for filtered list and summary, and the _id index for unfiltered count. Summary examined two keys and zero documents. No collection scans or blocking sorts appeared in the inspected plans. Substring search examined both documents and can require checking all candidates. This dataset cannot establish production performance.
 
 Only the two synthetic records were removed by ID and exact verification fields. All enquiry counts returned to zero, logout revoked the session and the temporary listener was closed. Typecheck, build and 144 tests across 16 suites passed.
+
+## CCRS-013A — Backend security audit complete
+
+Reviewed backend controls, npm advisories and repository hygiene. Added production database target restrictions and early private cache headers. The admin matrix covers 28 method/path pairs including 13 mutations. Typecheck, build and 150 tests across 16 suites passed. Both npm audit scopes reported zero known advisories. See [SECURITY_AUDIT.md](SECURITY_AUDIT.md) for severity, scope and open deployment requirements. Production approval and the remainder of CCRS-013 are pending.
+
+## CCRS-013B — End-to-end integration complete
+
+All seven cross-module scenarios passed on ccrs_development. See [INTEGRATION_TEST_REPORT.md](INTEGRATION_TEST_REPORT.md) for HTTP results, database comparisons, isolated recovery tests and cleanup. Typecheck, build and 150 automated tests across 16 suites passed. The overall CCRS-013 milestone remains open.
+
+## CCRS-013C — Partial, live stages blocked
+
+Added the guarded load-test harness and [load test report](LOAD_TEST_REPORT.md). No dedicated target or verified Atlas storage, connection and resource headroom was available. Local host load also exceeded the admission threshold. No database writes or live stages occurred. Typecheck, build and all 156 automated tests across 17 suites passed. CCRS-013C and the overall CCRS-013 milestone remain open.
+
+## CCRS-013C — Local replica set testing resumed, partial
+
+Replaced the previous Atlas preflight with local-only rs0 checks. Two 10-client, 10,000-draft, five-user attempts stopped after approximately 22 seconds due to host paging. The slower retry reconciled usage, notifications and dashboard counts. Verified zero remaining documents in ccrs_loadtest. Typecheck, build and 156 tests passed. See [local measurements](LOAD_TEST_REPORT.md). A stable Stage 1 and stages 2–5 remain pending. CCRS-013C and CCRS-013 remain open.
+
+## CCRS-013C — Post-pressure retry, still open
+
+The unchanged paging guard interrupted the third local Stage 1 run after 6.66 of 60 seconds. All 33 HTTP requests succeeded. The dashboard reconciled with three usage events, and cleanup left zero documents. Three observations per endpoint cannot establish the p95 target. Stages 2–5 remain held. See [endpoint timings and separate aggregation plans](LOAD_TEST_REPORT.md). Six offline harness tests passed. CCRS-013 remains open.
+
+## CCRS-013D — Complete
+
+[Final backend audit](FINAL_BACKEND_AUDIT.md) and [frontend integration guide](FRONTEND_INTEGRATION_GUIDE.md) cover 41 endpoints. Production now rejects the dedicated load-test database. Typecheck, build, 156/156 tests across 17 suites and git diff --check passed. Ready for frontend integration. Production approval remains pending the deployment gates. CCRS-013C remains deferred due to host paging. CCRS-013 stays open.

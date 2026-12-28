@@ -12,3 +12,5 @@
 - Never report unverified functionality as verified.
 - Do not print complete source files in responses.
 - Return concise implementation summaries, modified files, test results and blockers.
+- Keep the API contract and frontend integration inventory synchronized when routes change.
+- Distinguish automated checks from live integration and load results. Keep synthetic load data isolated in ccrs_loadtest.
