@@ -1,3 +1,4 @@
+import { NotificationBell } from '../features/notifications/NotificationBell'
 import { useEffect, useRef, useState } from 'react'
 import { Bell, LayoutDashboard, LogOut, Menu, MessagesSquare, PanelLeft, PanelsTopLeft, UserPlus, Users, X } from 'lucide-react'
 import { Link, matchPath, Outlet, useLocation } from 'react-router-dom'
@@ -102,9 +103,7 @@ export function AdminLayout({ admin }: { admin: { email: string } }) {
           aria-controls="sidebar" aria-expanded={!compact} className="hidden lg:inline-flex"
           onClick={() => setCompact(!compact)}><PanelLeft size={18} /></Button>
         <div className="hidden sm:block"><Breadcrumb items={crumbs} /></div>
-        <Link to="/admin/alerts" aria-label="View notifications" className="ml-auto grid size-control shrink-0 place-items-center rounded-ui hover:bg-zinc-100">
-          <Bell aria-hidden size={18} />
-        </Link>
+        <NotificationBell />
         <div className="flex min-w-0 items-center gap-2 border-l border-border pl-3" title={admin.email}>
           <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-full bg-zinc-100 text-sm font-semibold">{admin.email.charAt(0).toUpperCase()}</span>
           <div className="sr-only sm:not-sr-only sm:min-w-0">

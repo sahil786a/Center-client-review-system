@@ -37,7 +37,7 @@ it('shows the session identity and keeps navigation accessible when collapsed', 
     'Dashboard', 'All Clients', 'Add Client', 'Alerts', 'Enquiries',
   ])
   await user.click(header.getByRole('link', { name: 'View notifications' }))
-  expect(sidebar.getByRole('link', { current: 'page' }).textContent).toBe('Alerts')
+  expect(await sidebar.findByRole('link', { name: 'Alerts', current: 'page' })).toBeTruthy()
   expect(document.activeElement).toBe(screen.getByRole('main'))
   expect(header.getByRole('button', { name: 'Expand sidebar' })).toBeTruthy()
 })
@@ -47,9 +47,9 @@ it('distinguishes details and creation, with a working parent breadcrumb', async
   const sidebar = within(screen.getByRole('complementary'))
   expect(sidebar.getByRole('link', { current: 'page' }).textContent).toBe('All Clients')
   await user.click(sidebar.getByRole('link', { name: 'Add Client' }))
-  expect(sidebar.getByRole('link', { current: 'page' }).textContent).toBe('Add Client')
+  expect(await sidebar.findByRole('link', { current: 'page', name: 'Add Client' })).toBeTruthy()
   await user.click(within(screen.getByRole('banner', { name: 'Admin header' })).getByRole('link', { name: 'All Clients' }))
-  expect(screen.getByRole('heading', { name: 'Clients' })).toBeTruthy()
+  expect(await screen.findByRole('heading', { name: 'Clients' })).toBeTruthy()
 })
 
 it('closes the mobile drawer and focuses the destination after keyboard selection', async () => {
@@ -62,8 +62,8 @@ it('closes the mobile drawer and focuses the destination after keyboard selectio
   within(dialog).getByRole('link', { name: 'Enquiries' }).focus()
   await user.keyboard('{Enter}')
   expect(dialog.open).toBe(false)
+  expect(await screen.findByRole('heading', { name: 'Enquiries' })).toBeTruthy()
   expect(document.activeElement).toBe(screen.getByRole('main'))
-  expect(screen.getByRole('heading', { name: 'Enquiries' })).toBeTruthy()
 })
 
 it('offers retry on logout failure and leaves the layout after logout', async () => {

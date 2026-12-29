@@ -1,5 +1,5 @@
 import { ChevronDown, X } from 'lucide-react'
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { Button, type ButtonProps } from './controls'
 
 type ModalProps = { open: boolean; title: string; onClose: () => void; children: ReactNode }
@@ -7,7 +7,8 @@ type ModalProps = { open: boolean; title: string; onClose: () => void; children:
 export function Modal({ open, title, onClose, children }: ModalProps) {
   const dialog = useRef<HTMLDialogElement>(null)
   const id = useId()
-  useEffect(() => {
+  // Close before unmount so the native dialog can restore focus to its opener.
+  useLayoutEffect(() => {
     const node = dialog.current
     if (!open || !node) return
     node.showModal()

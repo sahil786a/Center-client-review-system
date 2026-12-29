@@ -73,6 +73,7 @@ it.each(['//example.org', 'https://example.org', '/admin/login', '/admin/clients
 
 it('offers recovery on a temporary failure without displaying private content', async () => {
   vi.spyOn(auth, 'restoreSession').mockRejectedValueOnce(new Error()).mockResolvedValue(admin)
+  vi.spyOn(api, 'get').mockImplementation(() => new Promise(() => {}))
   visit('/admin/alerts')
   const retry = await screen.findByText('Try again')
   expect(screen.queryByText('Admin login')).toBeNull()

@@ -22,13 +22,15 @@ Zod checks the browser configuration at startup. Supply a canonical HTTP(S) orig
 | Permanent QR | /r/:publicId |
 | Other paths | Not Found with a home link |
 
-The login page is functional. All other admin routes, including unknown admin paths, pass through AdminGate. Protected feature screens remain placeholders. Public routes mount without a session query. The QR page does not consume prompts or redirect visitors.
+The admin route loads AdminGate on demand. The gate checks the session before rendering protected content, including unknown admin paths. The dashboard, client list, creation, profile, notifications and enquiry screens each load on demand. Inventory, QR and history stay in the profile. The shared website defers the enquiry form until opened. Public QR visits load the feedback route without starting a session query. Only explicit prompt use sends the matching usage token. Writing and copying text remain local.
+
+Keep the Suspense fallback outside the protected layout during initialization. Run the production build to inspect emitted chunk sizes. The entry size excludes route chunks, CSS and assets. A smaller entry alone does not measure end-user latency.
 
 ## Authenticated admin layout
 
 AdminGate supplies the verified profile to src/layouts/AdminLayout.tsx. The layout owns the main landmark and renders nested pages through Outlet. Child pages supply their own heading without another main wrapper. The admin index leads to Dashboard. Login, general pages and public QR routes stay outside the layout.
 
-The desktop sidebar uses w-sidebar (248px) and collapses to a 68px icon rail with accessible link names. The active link follows the URL. Client details select All Clients and creation selects Add Client. The 64px header includes a breadcrumb, navigation toggle, profile, sign-out action and a link to Alerts without a count or notification request. On small screens the breadcrumb moves below the header. Content uses 16px padding below sm and 24px otherwise.
+The desktop sidebar uses w-sidebar (248px) and collapses to a 68px icon rail with accessible link names. The active link follows the URL. Client details select All Clients and creation selects Add Client. The 64px header includes a breadcrumb, navigation toggle, profile, sign-out action and the active unread notification count linking to Alerts. NotificationBell owns the only 60-second poll, mounted inside the authenticated layout. It pauses in the background and shares active summary data with the Alerts screen. The first unread snapshot establishes a baseline. Later snapshots distinguish new and escalated notifications by ID and alert type. On small screens the breadcrumb moves below the header. Content uses 16px padding below sm and 24px otherwise.
 
 Below lg the navigation opens in a native modal drawer with a close button and Escape handling. Selecting a destination closes the drawer and focuses main content. A skip link bypasses navigation. The layout reuses session logout and offers retry on failure.
 

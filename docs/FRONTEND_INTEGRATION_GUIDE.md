@@ -1,6 +1,6 @@
 # Frontend integration guide
 
-Use the API origin plus `/api/v1` and the suffix below. See the [API contract](API_CONTRACT.md) for field limits, enums, error codes and full response shapes. The browser route `/r/:publicId` belongs to the frontend. The current frontend implements authentication and route protection. Feature and public QR screens are placeholders.
+Use the API origin plus `/api/v1` and the suffix below. See the [API contract](API_CONTRACT.md) for field limits, enums, error codes and full response shapes. The browser route `/r/:publicId` belongs to the frontend. The frontend implements the public website, enquiry modal, permanent QR page and authenticated admin screens. Client details, inventory, imports, QR downloads and histories share /admin/clients/:id. See [frontend architecture](FRONTEND_ARCHITECTURE.md) for route boundaries and polling ownership.
 
 ## Endpoint inventory
 
@@ -120,3 +120,22 @@ Keep private and mutable responses out of service worker caches. Cancel stale li
 | 429 | Pause retries and show a cooldown |
 | 503 CLIENT_UNAVAILABLE | Show inactive page and retain the same QR route for later |
 | Other 5xx or network failure | Offer manual read retry and reconcile writes before resubmitting |
+
+## Integration checks for future changes
+
+- Use a separate anonymous browser context for public QR and website requests. Verify direct Google access, explicit prompt use and local draft handling. Do not click through or submit a Google review during verification.
+- On a dedicated synthetic client, check the PNG download, inventory delta, matching alert, confirmed reset, service status and read-only archive. Keep synthetic enquiry cleanup scoped to its unique identity. Revoke setup sessions.
+- Check navigation, form labels, dialog focus and page overflow at 360, 390, 768, 1024 and 1440 CSS pixels. Wide tables should scroll within the named table region. Escape should close a dialog and restore focus to its trigger.
+- Keep private responses and session credentials out of browser storage. Verify logout clears private Query data and protected reloads return to login. Validate credentialed CORS, cookies and CSRF again on the intended deployment origins.
+
+## CCRS-F014 local verification
+
+The production build's minified JavaScript entry decreased from 525.55 to 398.59 kB (167.64 to 123.36 kB gzip). CSS stayed at 27.07 kB. The admin gate and public enquiry form now load separately. These measurements cover the entry chunk only. The 500 kB warning cleared without changing the limit.
+
+Chrome checked login, dashboard, client creation, QR, profile, alerts, reset dialog, website and enquiry views at all five widths above. Checks covered viewport and dialog overflow, table containment and programmatic labels. Keyboard checks covered the mobile drawer and public enquiry dialog, including Tab and Escape focus restoration. These were local browser checks, not a full accessibility certification.
+
+## Outstanding production requirements
+
+- Complete the deferred [CCRS-013C performance plan](LOAD_TEST_REPORT.md) on adequate isolated hardware.
+- Verify production database permissions, backup restoration and durable logo storage.
+- Confirm HTTPS, real proxy client addresses, shared rate enforcement, cookie behavior, CORS, log redaction and route fallback on the deployment hosts. See the [deployment guide](DEPLOYMENT_GUIDE.md) and [security audit](SECURITY_AUDIT.md).

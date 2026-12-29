@@ -189,3 +189,23 @@ Added the collapsible sidebar, mobile drawer, header, profile and notification l
 ## CCRS-F005 — Admin dashboard
 
 Replaced the dashboard placeholder with a lazy-loaded overview of clients, prompts, inventory health, notifications and enquiries. Added separate queries with 30-second freshness, independent retries, paginated inventory alerts and activity, client profile links and Add Client navigation. Added three dashboard tests and isolated existing route tests from live dashboard traffic.
+
+## CCRS-F006 and CCRS-F007 — Client listing and creation
+
+Added paginated client search and status filters, profile links, validated creation, optional logo and inventory steps, explicit import confirmation and permanent QR download. Separated Create and Retry button identities to prevent a double-click from immediately retrying a failed preview. All 68 previous tests and six new client tests passed.
+
+## CCRS-F008 and CCRS-F009 — Client profile and inventory
+
+Replaced the client detail placeholder with editable business information, logo controls, permanent QR, service status, confirmed archive, read-only archived history and independently paginated activity and imports. Added batch-scoped category management, inventory filters, warnings, JSON preview with explicit replacement and confirmed whole-batch reset. Reused creation utilities and added nine profile tests. Updated the navigation test to wait for the active route.
+
+## CCRS-F010 and CCRS-F011 — Notifications and enquiries
+
+Added active and resolved alert history, client links, filtered read actions and the authenticated unread bell with visible-tab polling and deduplicated inventory toasts. Added searchable paginated enquiries, summary cards, private detail and notes editing, permitted status transitions and dashboard cache invalidation. Added six tests.
+
+## CCRS-F012 and CCRS-F013 — Public feedback and website
+
+Added business QR pages with optional multilingual prompts, local drafting and independent Google review access. Prompt use records no publication claim. Added responsive Home, About and Services pages, shared navigation, FAQ and validated enquiry submission. Added 13 public workflow tests.
+
+## CCRS-F014 — Frontend integration and optimization complete
+
+Deferred AdminGate and the public enquiry form, renamed the remaining NotFound module and fixed dialog focus restoration before unmount. Updated async form tests and integration documentation. The JavaScript entry fell from 525.55 to 398.59 kB, clearing the Vite warning.

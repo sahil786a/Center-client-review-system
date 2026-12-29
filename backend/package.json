@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "description": "",
   "main": "dist/src/app.js",
+  "type": "module",
   "scripts": {
     "test": "vitest run --config vitest.config.ts",
     "dev": "tsx watch src/server.ts",
@@ -15,7 +16,7 @@
   "keywords": [],
   "author": "",
   "license": "ISC",
-  "type": "module",
+
   "private": true,
   "dependencies": {
     "bcryptjs": "^3.0.3",

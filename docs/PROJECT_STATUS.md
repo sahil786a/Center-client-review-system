@@ -315,3 +315,33 @@ AdminLayout now wraps authenticated admin pages with responsive navigation, brea
 ## CCRS-F005 — Complete
 
 Dashboard summary, recent activity and inventory alerts rendered in an authenticated local Chrome session. All three GET requests returned 200 with private, no-store caching. Logout returned 204. No business data was changed. Lint passed. After correcting a test fixture, the production build including typechecking passed and the dashboard suite passed 3/3. All 65 previous tests passed in the full run. Vite reported the 513.50 kB main chunk warning.
+
+## CCRS-F006 and CCRS-F007 — Complete
+
+All Clients and Add Client passed frontend typecheck, production build, lint and all 74 tests across nine suites. Git whitespace checks passed. Vite reported a non-blocking 521.83 kB main chunk warning. Prior live verification covered search, filtering, logo display, profile navigation, creation, upload, confirmed inventory import and QR rendering. Both synthetic clients were archived, their logos removed and verification sessions revoked.
+
+## CCRS-F008 and CCRS-F009 — Complete
+
+Client Profile and Inventory Management share the authenticated client detail route. Typecheck, production build and ESLint passed. The full frontend run passed 81/83 tests. After correcting two test selectors, both affected suites passed 16/16, covering all 83 tests across ten suites. Vite warned about the 522.45 kB main chunk.
+
+An isolated Chrome session verified one synthetic development client. Profile editing, QR preview at 1024 pixels with download link, logo upload, replacement and removal, missing inventory, import preview, confirmed replacement, category rename and toggling, low and exhausted alerts, language filtering, reset, history, deactivation and reactivation passed. Archive returned 204. The archived profile was read-only with a null logo. Logout returned 204. Stale confirmation rejection and history pagination were checked with automated tests.
+
+## CCRS-F010 and CCRS-F011 — Complete
+
+Alerts and Enquiries passed frontend typecheck, build, lint and 89 tests across 12 suites. Vite reported a non-blocking 525.23 kB main chunk warning. Automated tests covered the visible 60-second poll, unmount, toast deduplication, escalation, filter scope, enquiry transitions and notes.
+
+Live Chrome verification used ccrs_development. The synthetic client's low and exhausted alerts were retrieved with HTTP 200. Individual read returned 204 and client-scoped mark-all returned 200. Synthetic enquiry submission returned 201. Listing, summary, details, status and notes returned 200. MongoDB confirmed closure and saved notes. The test client was archived, matching synthetic enquiries were removed with zero remaining, and verification sessions were revoked.
+
+## CCRS-F012 and CCRS-F013 — Complete
+
+The public QR interface and landing site passed frontend typecheck, production build and 102 tests across 14 suites. After the prompt handler naming and five-minute freshness adjustments, ESLint and all eight focused QR tests passed. Vite warned about the 525.55 kB main bundle.
+
+An anonymous Chrome context verified profile, logo, categories and prompt selection (200), explicit usage (204), missing and exhausted availability, inactive (503) and archived (404) states. Website navigation and enquiry submission (201) passed with one persisted synthetic enquiry. Cleanup removed that enquiry and logo, archived the synthetic client and revoked the development setup session. Expired and stale usage responses were tested with mocks.
+
+## CCRS-F014 — Complete
+
+Typecheck, production build, ESLint and all 102 frontend tests in 14 suites passed. [Frontend verification](FRONTEND_INTEGRATION_GUIDE.md#ccrs-f014-local-verification) records bundle sizes and responsive coverage. Local Chrome verified login, session restoration, protected navigation, missing-CSRF rejection, cookie flags and empty local and session storage. Automated tests cover safe redirects and private cache clearing.
+
+One synthetic workflow covered creation, PNG upload, confirmed JSON import, 1024 × 1024 QR download, anonymous prompt use, exhaustion, critical notification, reset, deactivation, reactivation and archival. A double-click produced one usage request. Enquiry submission, contact, notes and closure were verified. The test logo and enquiry were removed, the client was archived and verification logouts returned 204. No production approval. CCRS-013C remains deferred and CCRS-013 stays open.
+
+Repository-wide `git diff --check` passed before and after the documentation updates.
