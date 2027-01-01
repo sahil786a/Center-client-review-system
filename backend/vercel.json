@@ -10,5 +10,5 @@
     }
   },
   "rewrites": [{ "source": "/api/(.*)", "destination": "/api/index" }],
-  "crons": [{ "path": "/api/internal/reconcile", "schedule": "* * * * *" }]
+  "crons": [{ "path": "/api/internal/reconcile", "schedule": "0 0 * * *" }]
 }
