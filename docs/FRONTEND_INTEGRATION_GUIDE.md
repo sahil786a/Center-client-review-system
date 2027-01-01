@@ -141,3 +141,11 @@ Chrome checked login, dashboard, client creation, QR, profile, alerts, reset dia
 - Complete the deferred [CCRS-013C performance plan](LOAD_TEST_REPORT.md) on adequate isolated hardware.
 - Verify production database permissions, backup restoration and durable logo storage.
 - Confirm HTTPS, real proxy client addresses, shared rate enforcement, cookie behavior, CORS, log redaction and route fallback on the deployment hosts. See the [deployment guide](DEPLOYMENT_GUIDE.md) and [security audit](SECURITY_AUDIT.md).
+
+## CCRS-FINAL-001 import behavior
+
+Show preview errors for invalid identifiers per [JSON import format](JSON_IMPORT_FORMAT.md#browser-compatibility). Refresh inventory after replacement. Matching used text stays consumed regardless of the uploaded false flag. Explicit reset also releases consumption restrictions for future imports. Routes and response shapes are unchanged.
+
+## CCRS-DEPLOY-001 hosting
+
+The frontend continues to use 41 versioned API routes. Build with the HTTPS API subdomain under the same site as the SPA. The Vercel-only GET /api/internal/reconcile is reserved for the scheduler. Never put its bearer secret in browser configuration. See the [two-project settings](DEPLOYMENT_GUIDE.md).

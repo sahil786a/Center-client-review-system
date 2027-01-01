@@ -32,7 +32,29 @@ export async function replaceInventory(target: Target, inventory: Inventory, by:
         throw new ApiError(409, "IMPORT_CONFLICT", "Client or inventory changed during import");
       }
       await Category.insertMany(inventory.categories.map(row => ({ ...row, clientId, batchId })), { session });
-      await ReviewDraft.insertMany(inventory.records.map(row => ({ ...row, clientId, batchId })), { session });
+      // Preserve consumption even if an intermediate upload omitted the prompt.
+      const used = new Set<string>();
+      if (previous) {
+        const retiring = await ReviewDraft.distinct("contentHash",
+          { clientId, batchId: previous, isUsed: true }).session(session);
+        for (const hash of retiring) used.add(hash);
+        const incoming = inventory.records.map(row => row.contentHash);
+        const historical = await ImportBatch.aggregate<{ _id: string }>([
+          { $match: { clientId, retiredUsedHashes: { $in: incoming } } },
+          { $unwind: "$retiredUsedHashes" },
+          { $match: { retiredUsedHashes: { $in: incoming } } },
+          { $group: { _id: "$retiredUsedHashes" } },
+        ]).session(session);
+        for (const row of historical) used.add(row._id);
+        if (retiring.length) {
+          const saved = await ImportBatch.updateOne({ clientId, _id: previous },
+            { $set: { retiredUsedHashes: retiring } }, { session, timestamps: false });
+          if (!saved.matchedCount) throw new Error("Previous import batch unavailable");
+        }
+      }
+      await ReviewDraft.insertMany(inventory.records.map(row => ({
+        ...row, clientId, batchId, isUsed: row.isUsed || used.has(row.contentHash),
+      })), { session });
       if (previous) {
         const old = { clientId, batchId: previous };
         await ReviewDraft.deleteMany(old, { session });

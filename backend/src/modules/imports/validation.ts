@@ -2,7 +2,8 @@ import { createHash } from "node:crypto";
 import { z } from "zod";
 import { readJson } from "./json.js";
 
-const identifier = z.string().trim().min(1);
+const identifier = z.string().trim().min(1).max(256).regex(/^[^\p{Cc}\p{Cs}]+$/u);
+const categoryId = identifier.refine(value => value !== "." && value !== "..");
 // Check lengths before traversing potentially oversized arrays with Zod.
 const boundedArray = (limit: number) => z.custom<unknown[]>(
   value => Array.isArray(value) && value.length <= limit,
@@ -10,7 +11,7 @@ const boundedArray = (limit: number) => z.custom<unknown[]>(
 const draft = z.strictObject({
   draftId: identifier,
   language: z.enum(["english", "hindi", "hinglish"]),
-  category: identifier,
+  category: categoryId,
   text: z.string().refine(value => value.length <= 2000 && value.trim().length > 0 && Array.from(value).length <= 1000),
   keywords: boundedArray(20).pipe(z.array(z.string())),
   isUsed: z.boolean(),
@@ -50,7 +51,7 @@ export function validateImport(data: Buffer) {
     if (drafts.length !== totalDrafts) report("totalDrafts", "COUNT_MISMATCH");
     const counts = new Map<string, number>();
     categories.forEach((item, i) => {
-      const category = identifier.safeParse(item);
+      const category = categoryId.safeParse(item);
       if (!category.success) return report("categories." + i, "INVALID_CATEGORY");
       if (counts.has(category.data)) return report("categories." + i, "DUPLICATE_CATEGORY");
       counts.set(category.data, 0);

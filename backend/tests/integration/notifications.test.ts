@@ -142,6 +142,7 @@ it("recalculates after disabling a category and after resetting usage", async ()
     expect.objectContaining({ severity: "CRITICAL" }), expect.objectContaining({ session }));
   vi.mocked(Notification.collection.findOne).mockResolvedValue(alert);
   vi.mocked(ReviewDraft.collection.countDocuments).mockResolvedValue(101);
+  vi.spyOn(ImportBatch.collection, "updateMany").mockResolvedValue(updated);
   vi.spyOn(ReviewDraft.collection, "find").mockReturnValue(cursor([{ draftId: "a" }]));
   vi.spyOn(ReviewDraft.collection, "updateMany").mockResolvedValue(updated);
   vi.spyOn(PromptEvent.collection, "insertOne").mockImplementation(async doc =>

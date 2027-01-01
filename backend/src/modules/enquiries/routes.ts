@@ -1,3 +1,4 @@
+import { sharedLimit } from "../../middleware/shared-limit.js";
 import cors from "cors";
 import { json, Router, type RequestHandler } from "express";
 import { rateLimit } from "express-rate-limit";
@@ -42,6 +43,7 @@ export function publicEnquiries(config: AppConfig) {
   router.use(noStore, cors({ origin: [config.PUBLIC_FRONTEND_URL, config.CORS_ORIGIN],
     methods: ["POST"], allowedHeaders: ["Content-Type"] }));
   const limit = rateLimit({
+    ...sharedLimit(config, "enquiries"),
     windowMs: 15 * 60_000, limit: 5, standardHeaders: "draft-7", legacyHeaders: false,
     handler: (_req, _res, next) => next(new ApiError(429, "RATE_LIMITED", "Try again later")),
   });

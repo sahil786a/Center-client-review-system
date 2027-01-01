@@ -275,3 +275,15 @@ Aligned admin controls, dialogs, responsive navigation, charts, tables and form 
 Super Admins can restore an archived client as inactive, then activate it separately to reopen the original QR link. Archived profiles show the archive date, preserved unused inventory, zero public availability and both histories.
 
 Permanent deletion requires the exact displayed client ID. A transaction removes client-owned data and records a minimal deletion audit. Logo cleanup runs after commit. See [database schema](DATABASE_SCHEMA.md#ccrs-fix-011--terminal-deletion-and-restoration) for manual retry instructions.
+
+## CCRS-FINAL-001 — Pre-production fixes
+
+- Retain per-client consumption across JSON replacements, including omitted and reintroduced text. Explain reset scope and reject identifiers incompatible with public usage.
+- Require an HTTPS API base for frontend builds, add the Vercel SPA fallback, patch two transitive dependencies and remove landing page whitespace.
+- Add regression tests and update the live race expectations, API and integration guidance, database notes and deployment checklist. See the [audit](PRE_DEPLOYMENT_AUDIT.md) for evidence and outstanding checks.
+
+## CCRS-DEPLOY-001 — Prepare both Vercel projects
+
+- Add the backend function, deployment configurations and the production-only Atlas target check. Share connection initialization across warm requests and retain standalone development support.
+- Use GridFS for Vercel logo storage and streaming. Keep existing keys, validation and cleanup. Add an offline logo dry run with optional reference and checksum comparison, plus synthetic tests for migration planning and GridFS streams.
+- Share rate counters through Atlas and persist scheduled notification reconciliation progress. Add serverless HTTP regression checks and document the two-project cutover.

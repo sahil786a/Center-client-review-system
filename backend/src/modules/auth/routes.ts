@@ -1,3 +1,4 @@
+import { sharedLimit } from "../../middleware/shared-limit.js";
 import { randomUUID } from "node:crypto";
 import bcrypt from "bcryptjs";
 import { Router, type RequestHandler } from "express";
@@ -21,6 +22,7 @@ export function authRoutes(config: AuthConfig) {
   const protect = csrf(config.CORS_ORIGIN);
   const cookies = tokens(config);
   const limit = rateLimit({
+    ...sharedLimit(config, "auth"),
     windowMs: 15 * 60000, limit: 10, standardHeaders: "draft-7", legacyHeaders: false,
     handler: (_req, _res, next) => next(new ApiError(429, "RATE_LIMITED", "Try again later")),
   });

@@ -1,3 +1,4 @@
+import { ApiError } from "./shared/errors/api-error.js";
 import { adminEnquiries, publicEnquiries } from "./modules/enquiries/routes.js";
 import { dashboardRoutes } from "./modules/dashboard/routes.js";
 import { notificationRoutes } from "./modules/notifications/routes.js";
@@ -17,7 +18,7 @@ import { logger } from "./config/logger.js";
 import { errorHandler, notFound } from "./middleware/errors.js";
 import { healthRoutes } from "./modules/health/routes.js";
 
-export function createApp(config: AppConfig, storage = localLogos()) {
+export function createApp(config: AppConfig, storage = localLogos(), ready?: () => Promise<void>) {
   const app = express();
   app.use(pinoHttp({
     logger,
@@ -32,6 +33,22 @@ export function createApp(config: AppConfig, storage = localLogos()) {
     },
   }));
   app.use(helmet());
+  if (ready) app.use(async (req, res, next) => {
+    if (req.method !== "OPTIONS" && !(req.method === "GET" && req.path === "/api/v1/health")) {
+      try {
+        await ready();
+      } catch {
+        logger.error({ requestId: req.id }, "Atlas unavailable");
+        const origin = req.get("origin");
+        if (origin === config.CORS_ORIGIN || origin === config.PUBLIC_FRONTEND_URL) {
+          res.set("Access-Control-Allow-Origin", origin);
+          if (origin === config.CORS_ORIGIN) res.set("Access-Control-Allow-Credentials", "true");
+        }
+        throw new ApiError(503, "DATABASE_UNAVAILABLE", "Database unavailable");
+      }
+    }
+    next();
+  });
   // Cover early authentication failures and JSON parser errors as well as successful responses.
   app.use(["/api/v1/admin", "/api/v1/auth"], (_req, res, next) => {
     res.set("Cache-Control", "private, no-store");

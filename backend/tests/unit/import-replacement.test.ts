@@ -43,6 +43,8 @@ beforeEach(() => {
     active = update.$set!.activeImportBatchId;
     return updated;
   });
+  vi.spyOn(ReviewDraft.collection, "distinct").mockResolvedValue([]);
+  vi.spyOn(ImportBatch.collection, "aggregate").mockReturnValue({ toArray: async () => [] } as never);
   for (const model of [Category, ReviewDraft]) {
     vi.spyOn(model.collection, "insertMany").mockResolvedValue({
       acknowledged: true, insertedCount: 1, insertedIds: { 0: new Types.ObjectId() },
@@ -101,4 +103,15 @@ it("rolls back the batch switch if its activity cannot be recorded", async () =>
   expect(Activity.collection.insertOne).toHaveBeenCalledWith(
     expect.objectContaining({ clientId: target._id, action: "INVENTORY_REPLACED" }),
     expect.objectContaining({ session }));
+});
+
+it.each(["current", "historical"])("keeps %s consumption despite a fresh upload flag", async source => {
+  if (source === "current") vi.mocked(ReviewDraft.collection.distinct).mockResolvedValue(["hash"]);
+  else vi.mocked(ImportBatch.collection.aggregate).mockReturnValue({
+    toArray: async () => [{ _id: "hash" }],
+  } as never);
+  await replaceInventory(target, inventory, adminActor);
+  expect(ReviewDraft.collection.insertMany).toHaveBeenCalledWith([
+    expect.objectContaining({ isUsed: true }),
+  ], expect.objectContaining({ session }));
 });

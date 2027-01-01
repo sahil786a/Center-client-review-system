@@ -118,6 +118,8 @@ it("commits exact draft fields under server-assigned tenant and batch references
   vi.spyOn(ImportBatch.collection, "insertOne").mockImplementation(async doc =>
     ({ acknowledged: true, insertedId: doc._id! }));
   vi.spyOn(ImportBatch.collection, "updateOne").mockResolvedValue(updated);
+  vi.spyOn(ReviewDraft.collection, "distinct").mockResolvedValue([]);
+  vi.spyOn(ImportBatch.collection, "aggregate").mockReturnValue({ toArray: async () => [] } as never);
   for (const model of [Category, ReviewDraft]) {
     vi.spyOn(model.collection, "insertMany").mockResolvedValue({
       acknowledged: true, insertedCount: 2, insertedIds: { 0: new Types.ObjectId(), 1: new Types.ObjectId() },

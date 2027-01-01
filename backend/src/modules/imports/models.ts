@@ -5,6 +5,7 @@ const batchId = { type: Schema.Types.ObjectId, required: true, immutable: true, 
 
 const batchSchema = new Schema({
   clientId,
+  retiredUsedHashes: { type: [String], default: undefined, select: false },
   outcome: { type: String, required: true, enum: ["PENDING", "SUCCEEDED", "FAILED", "CONFLICT"] },
   recordCount: { type: Number, required: true, min: 0 },
   categoryCounts: [{

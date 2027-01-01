@@ -62,3 +62,10 @@ it("bounds the number of returned errors", () => {
   expect(preview.errorCount).toBe(110);
   expect(preview.errors).toHaveLength(100);
 });
+
+it("rejects identifiers unusable in public queries, paths or usage tokens", () => {
+  for (const category of [".", "..", "a\nb", "a".repeat(257), "\ud800"]) {
+    expect(parse({ ...sample, categories: [category], drafts: [{ ...draft, category }] }).preview.valid).toBe(false);
+  }
+  expect(parse({ ...sample, drafts: [{ ...draft, draftId: "a".repeat(8192) }] }).preview.valid).toBe(false);
+});

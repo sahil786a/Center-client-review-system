@@ -7,7 +7,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createApp } from "../../src/app.js";
 import { Admin, Session } from "../../src/modules/auth/models.js";
 import { Client } from "../../src/modules/clients/model.js";
-import { Category, ReviewDraft } from "../../src/modules/imports/models.js";
+import { Category, ImportBatch, ReviewDraft } from "../../src/modules/imports/models.js";
 import { PromptEvent } from "../../src/modules/inventory/event.js";
 import { inventory, markPromptUsed, selectPrompts } from "../../src/modules/inventory/service.js";
 
@@ -179,11 +179,15 @@ it("records one usage when concurrent attempts match one available draft", async
 });
 
 it("resets one active batch, audits cleared IDs and blocks delayed operations after reset", async () => {
+  vi.spyOn(ImportBatch.collection, "updateMany").mockResolvedValue(modified);
   vi.spyOn(ReviewDraft.collection, "find").mockReturnValue(cursor([{ draftId: "A" }]));
   const clear = vi.spyOn(ReviewDraft.collection, "updateMany").mockResolvedValue(modified);
   const run = () => request(app).post(base + "/inventory/reset").set(headers).send(confirmation);
   const res = await run().expect(200);
   expect(res.body).toEqual({ batchId: version.batchId, epoch: 1, resetCount: 1 });
+  expect(ImportBatch.collection.updateMany).toHaveBeenCalledWith(
+    { clientId, retiredUsedHashes: { $exists: true } },
+    expect.objectContaining({ $unset: { retiredUsedHashes: 1 } }), expect.objectContaining({ session }));
   expect(clear).toHaveBeenCalledWith({ ...scope, isUsed: true },
     expect.objectContaining({ $set: expect.objectContaining({ isUsed: false }) }), expect.objectContaining({ session }));
   expect(PromptEvent.collection.insertOne).toHaveBeenCalledWith(

@@ -1,11 +1,5 @@
-import { Enquiry } from "./modules/enquiries/model.js";
-import { Activity } from "./modules/activity/model.js";
-import { Notification } from "./modules/notifications/model.js";
+import { ensureIndexes } from "./indexes.js";
 import { startReconciliation } from "./modules/notifications/reconcile.js";
-import { PromptEvent } from "./modules/inventory/event.js";
-import { ensureImportIndexes } from "./modules/imports/models.js";
-import { Client } from "./modules/clients/model.js";
-import { ensureAuthIndexes } from "./modules/auth/models.js";
 import { once } from "node:events";
 import { createServer } from "node:http";
 import { fileURLToPath } from "node:url";
@@ -58,10 +52,7 @@ async function start() {
   try {
     await connectDatabase(config.MONGODB_URI, config.NODE_ENV);
     stage = "indexes";
-    await Promise.all([
-      ensureAuthIndexes(), Client.createIndexes(), ensureImportIndexes(), PromptEvent.createIndexes(),
-      Notification.createIndexes(), Activity.createIndexes(), Enquiry.createIndexes(),
-    ]);
+    await ensureIndexes();
     if (stopping) return;
     stage = "listen";
     server.listen(config.PORT);

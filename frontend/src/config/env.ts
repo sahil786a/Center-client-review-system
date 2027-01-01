@@ -7,8 +7,8 @@ const environmentSchema = z.object({
   }, 'Expected an HTTP(S) origin followed by /api/v1'),
 })
 
-export function readEnvironment(input: unknown) {
+export function readEnvironment(input: unknown, production = false) {
   const result = environmentSchema.safeParse(input)
-  if (!result.success) throw new Error('Invalid VITE_API_BASE_URL')
+  if (!result.success || (production && !result.data.VITE_API_BASE_URL.startsWith('https://'))) throw new Error('Invalid VITE_API_BASE_URL')
   return result.data
 }

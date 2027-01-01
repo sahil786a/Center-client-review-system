@@ -154,3 +154,11 @@ The first transactional write matches an archived client with a deletion timesta
 Permanent deletion removes the profile and all categories, review_drafts, import_batches, prompt_events, notifications and activity_logs scoped to its ObjectId, including historical batches. This is the only exception to append-only event and activity retention. The same transaction inserts a client_deletions document containing only the original ObjectId as _id, actorId and deletedAt. No business data, request content or asset URL is retained in that collection.
 
 After majority commit, the logo remover validates the storage key and checks that no client still references the URL. Failures log “Logo cleanup failed” with the key. There is no automatic retry. For a logged key, verify the UUID PNG filename and check the full logo URL against all clients, including archives, before retrying through the storage provider. Treat an absent file as already removed. If the process stops between commit and cleanup, reconcile unreferenced files during a maintenance window with uploads stopped. Never repeat the database deletion to retry asset cleanup.
+
+### CCRS-FINAL-001 consumption across replacements
+
+When retiring a batch, replacement stores its consumed normalized content hashes in an optional private retiredUsedHashes array on that client's import_batches document. The transaction reads current usage and matches older hashes for incoming text using the clientId index prefix. Reset unsets these arrays only for the confirmed client and preserves the event log. Permanent deletion already removes owned batches. No backfill is possible from deleted text alone. Review pre-release inventory against trusted usage records before reimport. Monitor transaction cost for clients with long import histories.
+
+## CCRS-DEPLOY-001 Vercel infrastructure
+
+The approved existing Atlas database also holds GridFS ccrs_logos.files (unique filename) and ccrs_logos.chunks (unique files_id and n), ccrs_rate_limits (keyed IP digest per scope, TTL expiresAt) and ccrs_jobs (inventory lease and two scan cursors). Standalone local storage is unchanged. File writes and client pointer transactions remain separate. Back up files and chunks together with client references. Investigate orphaned uploads after timeouts before approving any cleanup.

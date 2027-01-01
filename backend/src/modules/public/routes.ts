@@ -1,3 +1,4 @@
+import { sharedLimit } from "../../middleware/shared-limit.js";
 import cors from "cors";
 import { json, Router, type ErrorRequestHandler, type RequestHandler } from "express";
 import { rateLimit } from "express-rate-limit";
@@ -24,8 +25,9 @@ function parse<T extends z.ZodType>(schema: T, input: unknown): z.output<T> {
   return parsed.data;
 }
 
-function perMinute(limit: number) {
+function perMinute(config: AppConfig, limit: number) {
   return rateLimit({
+    ...sharedLimit(config, "public-" + limit),
     windowMs: 60_000, limit, standardHeaders: "draft-7", legacyHeaders: false,
     handler: (_req, _res, next) => next(new ApiError(429, "RATE_LIMITED", "Try again later")),
   });
@@ -55,7 +57,7 @@ export function publicRoutes(config: AppConfig) {
   });
   router.use(cors({ origin: [config.PUBLIC_FRONTEND_URL, config.CORS_ORIGIN],
     methods: ["GET", "POST"], allowedHeaders: ["Content-Type"] }));
-  router.use(perMinute(60));
+  router.use(perMinute(config, 60));
 
   router.get("/:publicId", resolveClient, async (req, res) => {
     parse(empty, req.query);
@@ -71,7 +73,7 @@ export function publicRoutes(config: AppConfig) {
     })) });
   });
 
-  router.get("/:publicId/prompts", perMinute(10), resolveClient, async (req, res) => {
+  router.get("/:publicId/prompts", perMinute(config, 10), resolveClient, async (req, res) => {
     const { id, publicId, googleReviewUrl } = res.locals.client;
     const filter = parse(promptFilter, req.query);
     const rows = await selectPrompts(id, filter);
@@ -81,7 +83,7 @@ export function publicRoutes(config: AppConfig) {
     res.json({ prompts, googleReviewUrl, ...(filter.page && { hasMore: rows.length > 5 }) });
   });
 
-  router.post("/:publicId/prompts/:promptId/use", perMinute(15), resolveClient,
+  router.post("/:publicId/prompts/:promptId/use", perMinute(config, 15), resolveClient,
     json({ limit: "10kb" }), async (req, res) => {
       parse(empty, req.query);
       const promptId = parse(uuid, req.params.promptId);

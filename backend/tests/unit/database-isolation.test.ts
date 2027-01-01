@@ -27,7 +27,7 @@ it("rejects development, default and system database targets in production befor
   vi.spyOn(mongoose, "connect").mockResolvedValue(mongoose);
   const disconnect = vi.spyOn(mongoose, "disconnect").mockResolvedValue(undefined);
   const connection = vi.spyOn(mongoose, "connection", "get");
-  const blocked = ["ccrs_development", "CCRS_DEVELOPMENT", "ccrs_loadtest", "CCRS_LOADTEST", "test", "admin", "config", "local"];
+  const blocked = ["ccrs_development", "CCRS_DEVELOPMENT", "ccrs_loadtest", "CCRS_LOADTEST", "ccrs_predeploy_test", "CCRS_PREDEPLOY_TEST", "test", "admin", "config", "local"];
   for (const name of blocked) {
     connection.mockReturnValue({ name } as mongoose.Connection);
     await expect(connectDatabase("mongodb://localhost/" + name, "production")).rejects.toThrow("isolation");

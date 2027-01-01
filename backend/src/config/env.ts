@@ -16,12 +16,12 @@ export const authSchema = z.object({
 }).refine(c => c.NODE_ENV !== "production" || c.CORS_ORIGIN.startsWith("https://"),
   { path: ["CORS_ORIGIN"] });
 
-export type AuthConfig = z.infer<typeof authSchema>;
+export type AuthConfig = z.infer<typeof authSchema> & { vercel?: true };
 
 export const appSchema = authSchema.and(z.object({
   PUBLIC_FRONTEND_URL: envSchema.shape.CORS_ORIGIN.unwrap().pipe(z.string().max(255)),
 })).refine(c => c.NODE_ENV !== "production" || c.PUBLIC_FRONTEND_URL.startsWith("https://"),
   { path: ["PUBLIC_FRONTEND_URL"] });
 
-export type AppConfig = z.infer<typeof appSchema>;
+export type AppConfig = z.infer<typeof appSchema> & AuthConfig;
 export const serverSchema = envSchema.and(appSchema);

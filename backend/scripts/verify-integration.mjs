@@ -264,14 +264,14 @@ async function races(c) {
   const [vsReplace] = await Promise.all([use(c, old, [204, 409]), replace()]);
   await use(c, old, 409);
   const version = await inventory(c);
-  check(version.total === 6 && version.used === 0 &&
+  check(version.total === 6 && version.used === 1 + Number(vsReplace === 204) &&
     await used() === original + 1 + Number(vsReplace === 204), "usage vs replacement");
   const [fresh] = await select(c);
   const [vsReset, result] = await Promise.all([use(c, fresh, [204, 409]), reset(c, version)]);
   await use(c, fresh, 409);
   const current = await inventory(c);
   check(current.used === 0 && current.epoch === version.epoch + 1 &&
-    result.resetCount === Number(vsReset === 204) &&
+    result.resetCount === version.used + Number(vsReset === 204) &&
     await used() === original + 1 + Number(vsReplace === 204) + Number(vsReset === 204), "usage vs reset");
   check(await imports() === previous + 2 && await count("activity_logs", c, { action: "INVENTORY_RESET" }) === 2,
     "activity cardinality");

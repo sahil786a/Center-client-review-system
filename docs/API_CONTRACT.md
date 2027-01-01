@@ -123,6 +123,8 @@ hyphens before the extension (up to 120 characters). See the
    previewDigest in `X-Preview-Digest`. A 200 response contains batchId,
    recordCount, categoryCounts and outcome SUCCEEDED.
 
+Preview and replacement enforce the [identifier limits](JSON_IMPORT_FORMAT.md#browser-compatibility). Replacement preserves consumed normalized text for this client even across intervening batches. A changed draft ID or false flag cannot release it.
+
 Category counts include zero-count categories and use categoryId and count.
 Duplicates count later records with a repeated draft ID or normalized text
 once per record. Errors contain a zero-based field path and code. The first
@@ -175,7 +177,7 @@ Example reset body
 ```
 
 Reset clears used flags in the entire current batch, including disabled
-categories. It preserves category settings and history. Filters do not restrict
+categories. It also releases prior consumption restrictions for future imports by this client. It preserves category settings and history. Filters do not restrict
 a reset. Refresh the inventory after a 409 before requesting confirmation again.
 Invalid input returns 400, authentication or CSRF failures 401 or 403, and
 unknown or archived clients or missing category targets 404. A replaced batch
@@ -396,3 +398,7 @@ Both routes under `/api/v1/admin/clients/:id` require a Super Admin session, all
 
 - `POST /restore` clears deletedAt and records CLIENT_RESTORED. Returns the standard client DTO with the original identifiers and QR URL. Public access remains unavailable (503) until an explicit status PATCH to ACTIVE.
 - `DELETE /permanent` requires exactly one string field named clientId matching the displayed client ID, including case and whitespace. A mismatch returns 400 CONFIRMATION_MISMATCH. Successful deletion removes all associated records and attempts logo cleanup after commit. No restore is possible afterward. On an uncertain response, refresh details before deciding whether to retry.
+
+## CCRS-DEPLOY-001 Vercel operations
+
+All 41 versioned routes remain unchanged. On Vercel the existing per-IP limits apply across instances through Atlas. The additional infrastructure-only GET /api/internal/reconcile requires the Vercel Cron bearer secret. It returns 204 for a completed or already leased pass, 401 for invalid authorization and 503 for unavailable initialization or job failure. It has no browser caller.

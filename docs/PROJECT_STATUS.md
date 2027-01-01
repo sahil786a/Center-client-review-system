@@ -411,3 +411,19 @@ Archived profiles support confirmed restoration to INACTIVE and exact-ID permane
 Automated checks passed for all 168 backend tests and all 148 frontend tests, both typechecks and builds, and frontend lint. The sandbox denied local HTTP listeners on the first backend attempt. The suite passed with loopback access. The CCRS-FIX-010 route timeouts did not recur in the single full frontend rerun. Timeouts were unchanged.
 
 Live verification used a local HTTP instance of the development app and ccrs_development. From backend, run `node --env-file=.env --import tsx scripts/verify-client-lifecycle.mjs` with the development database idle. Two synthetic runs exercised both archive paths, restoration, manual activation, QR reuse, preserved usage, authorization, invalid transitions and confirmation, alert reconciliation, rollback on injected audit failure, scoped deletion and logo removal. Each race had one winner. Delete/restore returned 204/404 and 409/200 respectively. The second run also compared prior activity entries and intermediate dashboard counts. Synthetic profiles were removed and minimal deletion audits remain. No browser or load run was performed.
+
+## CCRS-FINAL-001 — NOT READY
+
+Pre-production fixes implemented. [Audit and release checklist](PRE_DEPLOYMENT_AUDIT.md) records the automated, HTTP and rendered checks separately. Production builds require a real HTTPS frontend API setting for release. Automatic approval review blocked shared development database writes. Live persistence, authenticated visual coverage, infrastructure and recovery remain open. No deployment or capacity verification.
+
+## CCRS-FINAL-002 — NOT READY
+
+Dedicated predeployment configuration is absent. Live and authenticated browser verification stopped before database access. No writes or cleanup occurred. Added an offline URI preflight, production database exclusion and a read-only historical consumption dry run. Backend typecheck, five isolation tests and two offline tests passed. See the [audit](PRE_DEPLOYMENT_AUDIT.md#ccrs-final-002--not-ready) for configuration, approval boundaries, evidence limitations and migration proposal. Historical impact remains unknown.
+
+## CCRS-DEPLOY-001 — Vercel preparation complete, release blocked
+
+Use the [two-project deployment guide](DEPLOYMENT_GUIDE.md). The owner approved reuse of the existing Atlas ccrs_development database. The production Vercel entry requires the matching host, database acknowledgment and production environment. The isolated verification workflow remains separate. Never run synthetic workflows against the approved live target.
+
+Backend Vitest passed 178/178, frontend Vitest passed 149/149, and both additional offline Node tests passed. Both typechecks, frontend lint, production builds, configuration JSON syntax and Git whitespace checks passed. Frontend compilation used a placeholder HTTPS API URL. Compiled local HTTP checks with fixture settings returned health 200, preflight 204, unauthorized cron 401 and invalid target 503. An unapproved origin received no CORS access. Cold and warm initialization, retry, GridFS stream and rate-limit tests used mocks. Synthetic offline manifests covered duplicate references, conflicts and missing files. The existing Atlas URI passed offline format and database checks. The host pin still needs independent review.
+
+NOT VERIFIED on Vercel or Atlas. No link, deployment, database connection, logo inventory run, copy or data change. Complete backups, approved GridFS transfer, domain and plan configuration, network allowlisting, function packaging, browser authentication, upload and scheduled reconciliation checks before release.

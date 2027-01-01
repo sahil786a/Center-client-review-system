@@ -5,6 +5,7 @@ import { join, resolve } from "node:path";
 export interface LogoStorage {
   put(key: string, data: Buffer): Promise<void>;
   get(key: string): Promise<Buffer>;
+  openRead?(key: string): Promise<import("node:stream").Readable>;
   remove(key: string): Promise<void>;
 }
 

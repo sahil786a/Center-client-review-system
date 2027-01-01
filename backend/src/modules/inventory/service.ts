@@ -7,7 +7,7 @@ import { ApiError } from "../../shared/errors/api-error.js";
 import { Client, type ClientRecord } from "../clients/model.js";
 import { idParam, validate } from "../clients/validation.js";
 import { clientScope } from "../imports/client.js";
-import { Category, languages, ReviewDraft } from "../imports/models.js";
+import { Category, ImportBatch, languages, ReviewDraft } from "../imports/models.js";
 import { PromptEvent } from "./event.js";
 
 const identifier = z.string().trim().min(1);
@@ -158,6 +158,8 @@ export function resetInventory(clientId: unknown, body: unknown, by: Actor) {
     const used = await ReviewDraft.find(filter).select("draftId -_id").session(session).lean();
     const clearedDraftIds = used.map(row => row.draftId);
     const result = await ReviewDraft.updateMany(filter, { $set: { isUsed: false } }, { session });
+    await ImportBatch.updateMany({ clientId: scope.clientId, retiredUsedHashes: { $exists: true } },
+      { $unset: { retiredUsedHashes: 1 } }, { session, timestamps: false });
     const event = new PromptEvent({ ...scope, epoch, action: "RESET", clearedDraftIds });
     await event.save({ session });
     await record(session, scope.clientId, by, "INVENTORY_RESET", { batchId: scope.batchId, resetEventId: event._id });

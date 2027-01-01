@@ -55,4 +55,6 @@ Confirming a zero-draft inventory clears existing drafts for that client.
 
 ## Browser compatibility
 
-Prefer short ASCII identifiers using letters, digits, underscores and hyphens, for example food_experience and HS0001. Preview validates nonblank identifiers without the downstream size constraints. Public category queries allow up to 256 characters without control characters. Avoid dot path segments. Long draft identifiers can make an issued usage token exceed the 8192-character submission limit. These are integration constraints. The import schema has not changed.
+Category identifiers and draft IDs must be well-formed Unicode with 1–256 UTF-16 code units after trimming and no control characters. Categories cannot be . or .. because browsers normalize those path segments.
+
+Matching normalized text stays used across replacements for the same client, including when an intermediate batch omitted it. Setting isUsed to false cannot undo recorded usage. An authorized reset releases current usage and allows omitted prompts to return on a later import. An incoming true flag always marks that entry used.

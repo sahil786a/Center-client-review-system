@@ -1,3 +1,4 @@
+import { pipeline } from "node:stream/promises";
 import mongoose from "mongoose";
 import { record, type Actor } from "../activity/record.js";
 import { randomUUID } from "node:crypto";
@@ -20,6 +21,12 @@ export function serveLogo(storage: LogoStorage): RequestHandler {
       throw missing();
     }
     try {
+      if (storage.openRead) {
+        const stream = await storage.openRead(key);
+        res.set("Cross-Origin-Resource-Policy", "cross-origin").type("png");
+        await pipeline(stream, res);
+        return;
+      }
       const data = await storage.get(key);
       res.set("Cross-Origin-Resource-Policy", "cross-origin").type("png").send(data);
     } catch (error) {

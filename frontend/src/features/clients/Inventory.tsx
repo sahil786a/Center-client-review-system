@@ -40,7 +40,7 @@ function ImportPanel({ id, change }: { id: string; change: Change }) {
         <ul className="max-h-40 overflow-auto">{report.errors.map((item, index) =>
           <li key={index}>{item.path} {item.code}</li>)}</ul></div> :
         <>
-          <p>This replaces the entire current inventory with {report.totalDrafts} prompts. Import history is preserved.</p>
+          <p>This replaces the entire current inventory with {report.totalDrafts} prompts. Matching prompts stay used until reset. Import history is preserved.</p>
           <Button variant="destructive" disabled={busy || !report.previewDigest} onClick={() => {
             const digest = report.previewDigest
             if (!digest || !file) return
@@ -118,7 +118,7 @@ function Batch({ client, change }: Props) {
       </Select>
       <Button variant="outline" disabled={change.pending} onClick={() => setReset(true)}>Reset inventory</Button>
       <ConfirmDialog title="Reset inventory?" open={reset} onClose={() => setReset(false)}
-        message="Restore all reusable prompts in this batch, including disabled categories and other languages. Usage and import history stay intact."
+        message="Restore all reusable prompts in this batch, including disabled categories and other languages. This also allows previously used prompts to return in future imports. Usage and import history stay intact."
         confirmLabel="Confirm reset" onConfirm={() => {
           setReset(false)
           change.run('Inventory reset', () => api.post(path + '/inventory/reset', { batchId, epoch, confirm: 'RESET' }, operation()))
