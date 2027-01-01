@@ -13,6 +13,8 @@ All admin routes require the Super Admin access cookie. All auth POSTs and admin
 | GET | `/admin/clients/:id` | 200 |
 | PATCH | `/admin/clients/:id` | 200 |
 | DELETE | `/admin/clients/:id` | 204 |
+| POST | `/admin/clients/:id/restore` | 200 |
+| DELETE | `/admin/clients/:id/permanent` | 204 |
 | GET | `/admin/clients/:id/activity` | 200 |
 | GET | `/admin/clients/:id/categories` | 200 |
 | PATCH | `/admin/clients/:id/categories/:categoryId` | 200 |
@@ -85,7 +87,7 @@ Create a client with POST and the following JSON.
 {"ownerName":"Example Owner","businessName":"Example Cafe","googleReviewUrl":"https://g.page/r/Example_ID/review"}
 ```
 
-Read `client.id` from the 201 response for admin paths. Display clientId as a reference. Keep publicId for QR use. PATCH changed creation fields only. Send `{"status":"INACTIVE"}` or ACTIVE to the status route. Refetch details after edits for inventory, importSummary, latestActivity and inventoryWarning. Confirm before DELETE. Archived details require includeArchived=true and remain read-only.
+Read `client.id` from the 201 response for admin paths. Display clientId as a reference. Keep publicId for QR use. PATCH changed creation fields only. Send `{"status":"INACTIVE"}` or ACTIVE to the status route. Refetch details after edits for inventory, importSummary, latestActivity and inventoryWarning. Confirm before DELETE. Archived details require includeArchived=true and remain read-only except for restore and permanent deletion. Restore to INACTIVE and refetch the profile and histories. Show unused as total minus used and public availability as zero during archival. Require the exact displayed clientId in the permanent DELETE JSON body. Wait for 204 before clearing profile, history, QR and public caches and returning to All Clients. Refresh client lists, dashboard and notifications for either operation. Dashboard activity accepts CLIENT_RESTORED.
 
 For tracked client mutations generate one UUID Idempotency-Key per operation. Reuse it only for that operation's retries. After a conflict or uncertain result reconcile current state and history before retrying.
 
@@ -107,7 +109,7 @@ For tracked client mutations generate one UUID Idempotency-Key per operation. Re
 
 Use credentials omit from PUBLIC_FRONTEND_URL or CORS_ORIGIN. Resolve the UUID in the QR route. Example profile `{"businessName":"Example Cafe","logoUrl":null,"googleReviewUrl":"https://g.page/r/Example_ID/review","availability":"DIRECT_ONLY"}`. Show Google access for every active client regardless of prompts or sentiment.
 
-For AVAILABLE load categories, optionally filtered by language (english, hindi or hinglish). Request prompts with category and optional language using URLSearchParams. Display zero to five choices. Only when a customer uses one, POST its usageToken in JSON to the matching promptId path within five minutes. Keep the token in memory. Discard expired or stale selections on 403 or 409. Never automatically retry usage. Encourage genuine feedback. Usage and Google navigation provide no publication evidence.
+For every active client load enabled categories, optionally filtered by language (english, hindi or hinglish). Request prompts with category, optional language and page (starting at 1). Use hasMore for Next and reset page when filters change. Display zero to five choices. Only when a customer uses one, POST its usageToken in JSON to the matching promptId path within five minutes. Keep the token in memory. Discard expired or stale selections on 403 or 409. Never automatically retry usage. Encourage genuine feedback. Usage and Google navigation provide no publication evidence.
 
 Keep private and mutable responses out of service worker caches. Cancel stale list requests, distinguish loading from empty arrays and disable duplicate submits. Never parse JSON on 204. Render text as plain text. Use error.code and error.requestId for support.
 

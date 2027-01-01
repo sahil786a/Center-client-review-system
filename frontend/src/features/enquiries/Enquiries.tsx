@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import toast from 'react-hot-toast'
 import { Button, FormField, SearchInput, Select, Spinner, Textarea } from '../../components/ui/controls'
-import { Badge, EmptyState, ErrorState, PageHeader, Pagination, StatCard, Table } from '../../components/ui/display'
+import { Badge, EmptyState, ErrorState, PageHeader, Pagination, Skeleton, StatCard, Table } from '../../components/ui/display'
 import { Modal } from '../../components/ui/overlays'
 import { getDetails, getList, getSummary, update, type Update } from './queries'
 
@@ -41,9 +41,13 @@ function EnquiryDetails({ id, close }: { id: string; close: () => void }) {
   return <Modal open title="Enquiry details" onClose={() => { if (!mutation.isPending) close() }}>
     {query.isError ? <ErrorState title="Unable to load enquiry" action={<Button onClick={() => void query.refetch()}>Retry</Button>} />
       : !item ? <Spinner label="Loading enquiry" /> :
-        <div className="grid gap-4 break-words text-sm">
-          <div><p className="font-semibold">{item.name}</p><p>{item.email}</p><p>{item.contactNumber}</p></div>
-          <p className="whitespace-pre-wrap">{item.description}</p>
+        <div className="grid grid-cols-1 gap-4 wrap-anywhere text-sm">
+          <div className="grid grid-cols-1 gap-2 rounded-ui bg-background p-4">
+            <p className="font-semibold">{item.name}</p>
+            <a className="text-zinc-600 underline-offset-4 hover:underline" href={'mailto:' + item.email}>{item.email}</a>
+            <a className="text-zinc-600 underline-offset-4 hover:underline" href={'tel:' + item.contactNumber}>{item.contactNumber}</a>
+          </div>
+          <p className="whitespace-pre-wrap leading-6">{item.description}</p>
           <div className="grid gap-1 text-zinc-600">
             <p>Submitted {new Date(item.createdAt).toLocaleString()}</p>
             {item.contactedAt && <p>Contacted {new Date(item.contactedAt).toLocaleString()}</p>}
@@ -101,16 +105,16 @@ export default function Enquiries() {
       </Select>
     </div>
     {list.isError ? <ErrorState title="Unable to load enquiries" action={<Button onClick={() => void list.refetch()}>Retry</Button>} />
-      : !list.data ? <Spinner label="Loading enquiries" />
+      : !list.data ? <div role="status" aria-label="Loading enquiries"><Skeleton className="h-64" /></div>
       : !list.data.enquiries.length ? <EmptyState title="No matching enquiries" action={filters.page > 1 &&
         <Button onClick={() => setFilters({ ...filters, page: 1 })}>First page</Button>} /> :
-        <Table caption="Submitted enquiries">
+        <Table className="stackable" caption="Submitted enquiries">
           <thead><tr><th>Name</th><th>Email</th><th>Contact number</th><th>Status</th><th>Submitted</th><th>Details</th></tr></thead>
           <tbody>{list.data.enquiries.map(row => <tr key={row.id}>
-            <td className="font-medium">{row.name}</td><td>{row.email}</td><td>{row.contactNumber}</td>
-            <td><Badge variant={variants[row.status]}>{row.status}</Badge></td>
-            <td>{new Date(row.createdAt).toLocaleString()}</td>
-            <td><Button variant="outline" aria-label={`View ${row.name}`} onClick={() => setSelected(row.id)}>View</Button></td>
+            <td data-label="Name" className="font-medium">{row.name}</td><td data-label="Email">{row.email}</td><td data-label="Contact">{row.contactNumber}</td>
+            <td data-label="Status"><Badge variant={variants[row.status]}>{row.status}</Badge></td>
+            <td data-label="Submitted">{new Date(row.createdAt).toLocaleString()}</td>
+            <td data-label="Details"><Button variant="outline" aria-label={`View ${row.name}`} onClick={() => setSelected(row.id)}>View</Button></td>
           </tr>)}</tbody>
         </Table>}
     {page && <Pagination page={page.page} pages={page.pages} onPageChange={value => setFilters({ ...filters, page: value })} />}

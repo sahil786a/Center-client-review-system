@@ -42,7 +42,7 @@ function mount(overrides: Record<string, unknown> = {}, fail = false) {
   })
   if (fail) get.mockRejectedValueOnce(new Error('offline'))
   render(<QueryClientProvider client={cache}><MemoryRouter initialEntries={[path]}>
-    <Routes><Route path="/admin/clients/:id" element={<ClientProfile />} /></Routes>
+    <Routes><Route path="/admin/clients" element={<h1>All clients</h1>} /><Route path="/admin/clients/:id" element={<ClientProfile />} /></Routes>
   </MemoryRouter></QueryClientProvider>)
   return { get, cache }
 }
@@ -184,4 +184,43 @@ it('blocks invalid inventory and discards stale confirmation before retry', asyn
   expect(post.mock.calls[2][0]).toBe(path + '/imports/replace')
   expect(post.mock.calls[2][2]?.headers).toMatchObject({ 'X-Import-Confirmation': 'REPLACE', 'X-Preview-Digest': 'digest' })
   expect((post.mock.calls[2][1] as FormData).get('file')).toBe(file)
+})
+
+it('restores an archive only on confirmation and refetches inactive controls', async () => {
+  const state = { status: 'ARCHIVED', deletedAt: now as string | null, inventoryState: 'SUPPRESSED', inventoryWarning: null }
+  const post = vi.spyOn(api, 'post').mockImplementation(async () => {
+    state.status = 'INACTIVE'
+    state.deletedAt = null
+    return { data: {} }
+  })
+  mount(state)
+  await userEvent.click(await screen.findByText('Restore Client'))
+  expect(post).not.toHaveBeenCalled()
+  await userEvent.click(within(screen.getByRole('dialog')).getByText('Restore Client'))
+  expect(await screen.findByText('Activate')).toBeTruthy()
+  expect(post).toHaveBeenCalledWith(path + '/restore', {}, expect.anything())
+})
+
+it('requires exact client ID and waits for confirmed deletion before navigating', async () => {
+  let done!: () => void
+  const remove = vi.spyOn(api, 'delete').mockImplementation(() => new Promise(resolve => {
+    done = () => resolve({ data: undefined })
+  }))
+  const { cache } = mount({ status: 'ARCHIVED', deletedAt: now, inventoryState: 'SUPPRESSED', inventoryWarning: null })
+  await userEvent.click(await screen.findByText('Permanently Delete Client'))
+  const dialog = within(screen.getByRole('dialog'))
+  const confirm = dialog.getByText('Permanently Delete Client') as HTMLButtonElement
+  const input = dialog.getByLabelText('Client ID')
+  for (const value of ['', 'CL-EXAMPLE ', 'cl-example']) {
+    fireEvent.change(input, { target: { value } })
+    expect(confirm.disabled).toBe(true)
+  }
+  fireEvent.change(input, { target: { value: client.clientId } })
+  await userEvent.dblClick(confirm)
+  expect(remove).toHaveBeenCalledTimes(1)
+  expect(remove).toHaveBeenCalledWith(path + '/permanent', expect.objectContaining({ data: { clientId: client.clientId } }))
+  expect(screen.queryByText('All clients')).toBeNull()
+  done()
+  expect(await screen.findByText('All clients')).toBeTruthy()
+  expect(cache.getQueryData(['clients', id, 'profile'])).toBeUndefined()
 })

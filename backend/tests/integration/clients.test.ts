@@ -1,3 +1,7 @@
+import { ClientDeletion } from "../../src/modules/clients/lifecycle.js";
+import { Category, ReviewDraft } from "../../src/modules/imports/models.js";
+import { PromptEvent } from "../../src/modules/inventory/event.js";
+import { Notification } from "../../src/modules/notifications/model.js";
 import { Activity } from "../../src/modules/activity/model.js";
 import { ImportBatch } from "../../src/modules/imports/models.js";
 import { mockActivity, actions } from "../activity-fixture.js";
@@ -33,11 +37,12 @@ const row = new Client({ ...input, slug: "test-shop", clientId: "CL-1", publicId
 const path = base + "/" + row._id;
 const collection = Client.collection;
 let cookie: string;
+const lifecycleSession = {} as ClientSession;
 
 beforeEach(() => {
   mockActivity();
   vi.spyOn(alerts, "syncAlert").mockResolvedValue(undefined);
-  vi.spyOn(mongoose.connection, "transaction").mockImplementation(work => work({} as ClientSession));
+  vi.spyOn(mongoose.connection, "transaction").mockImplementation(work => work(lifecycleSession));
   const pair = tokens(config).issue(crypto.randomUUID(), Math.floor(Date.now() / 1000) + 600);
   pair.send({
     cookie(name: string, value: string) { if (name === "access") cookie = "access=" + value; },
@@ -55,7 +60,8 @@ const remove = () => request(app).delete(path).set("Cookie", cookie).set(headers
 
 it("requires authentication for every endpoint and checks admin role", async () => {
   for (const call of [request(app).get(base), request(app).get(path), request(app).post(base),
-    request(app).patch(path), request(app).patch(path + "/status"), request(app).delete(path)]) {
+    request(app).patch(path), request(app).patch(path + "/status"), request(app).delete(path),
+    request(app).post(path + "/restore"), request(app).delete(path + "/permanent")]) {
     await call.expect(401);
   }
   vi.mocked(Admin.collection.findOne).mockResolvedValue({ _id: "super-admin", role: "other" });
@@ -63,7 +69,7 @@ it("requires authentication for every endpoint and checks admin role", async () 
 });
 
 it("requires CSRF and allowed origin for mutations", async () => {
-  for (const call of [post(), patch(path), patch(path + "/status"), remove()]) {
+  for (const call of [post(), patch(path), patch(path + "/status"), remove(), restore(), permanent()]) {
     await call.unset("X-CSRF-Protection").expect(403);
   }
   await post().set("Origin", "https://other.example").expect(403);
@@ -100,7 +106,7 @@ it("bounds duplicate retries and returns a safe conflict", async () => {
 
 it("rejects invalid review links, malformed input and mass assignment", async () => {
   for (const googleReviewUrl of ["http://g.page/r/x/review", "https://g.page.evil.test/r/x/review",
-    "https://g.page@evil.test/r/x/review", "https://search.google.com/local/writereview?placeid=",
+    "https://g.page@evil.test/r/x/review", "https://search.google.com.evil.test/local/writereview",
     "https://www.google.com/url?q=evil"]) {
     await post().send({ ...input, googleReviewUrl }).expect(400);
   }
@@ -425,4 +431,149 @@ describe("admin client history", () => {
     await expect(Activity.updateOne({}, { action: "CLIENT_CREATED" })).rejects.toThrow("append-only");
     await expect(Activity.deleteMany({})).rejects.toThrow("append-only");
   });
+});
+
+const validLinks = [
+  "https://g.page/r/Example_ID/review", "https://search.google.com/local/writereview?placeid=abc",
+  "https://search.google.com/local/writereview", "https://google.com/search?q=shop",
+  "https://www.google.com/search?q=shop&biw=1440#lrd=0x123:0x456,3,,,,",
+  "https://google.co.in/search?q=tea", "https://www.google.co.in/maps/place/A%20B",
+  "https://maps.google.com/?cid=123", "https://maps.app.goo.gl/AbC?x=%2F%3D#xy",
+  "https://goo.gl/maps/AbC", "https://share.google/Ab_C", "https://business.google.com/profile",
+  "https://www.google.com/maps/place/shop/data=" + "a".repeat(1980),
+];
+const invalidLinks = [
+  "https://goo.gl/abc", "https://goo.gl/mapsfake/abc", "https://google.com.evil.test/",
+  "https://evilgoogle.com/", "https://user@google.com/", "https://google.com:444/",
+  "http://g.page/shop", "javascript:alert(1)", "https://", "https://google.com/maps/%ZZ",
+  "https://google.com/url?q=x", "https://www.google.co.in/%75rl?url=x",
+  "https://www.google.com/local_url?q=x", "https://google.com/imgres?imgurl=x",
+  "https://maps.google.com/redirect?url=x", "https://google.com/pagead/aclk?x=y",
+  "https://www.google.com/maps/" + "a".repeat(2048),
+];
+
+it("preserves Google links on creation and update", async () => {
+  const insert = vi.spyOn(collection, "insertOne").mockResolvedValue({ acknowledged: true, insertedId: row._id });
+  const edit = vi.spyOn(collection, "findOneAndUpdate").mockResolvedValue(row);
+  for (const googleReviewUrl of validLinks) {
+    await post().send({ ...input, googleReviewUrl: " " + googleReviewUrl + " " }).expect(201);
+    expect(insert.mock.calls.at(-1)![0]).toMatchObject({ googleReviewUrl });
+    await patch(path).send({ googleReviewUrl }).expect(200);
+    expect(edit.mock.calls.at(-1)![1]).toMatchObject({ $set: { googleReviewUrl } });
+  }
+});
+
+it("rejects unsafe Google links on creation and update", async () => {
+  for (const googleReviewUrl of invalidLinks) {
+    await post().send({ ...input, googleReviewUrl }).expect(400);
+    await patch(path).send({ googleReviewUrl }).expect(400);
+  }
+});
+
+const restore = () => request(app).post(path + "/restore").set("Cookie", cookie).set(headers);
+const permanent = () => request(app).delete(path + "/permanent").set("Cookie", cookie).set(headers);
+const confirmation = { clientId: row.clientId };
+const archived = { ...row, status: "ARCHIVED", deletedAt: new Date() };
+
+it("restores only an archived client without rewriting business or inventory fields", async () => {
+  const update = vi.spyOn(collection, "findOneAndUpdate").mockResolvedValue({ ...row, status: "INACTIVE", deletedAt: null });
+  const response = await restore().expect(200);
+  expect(response.body.client).toMatchObject({ id: String(row._id), publicId: row.publicId,
+    clientId: row.clientId, status: "INACTIVE", deletedAt: null });
+  expect(update.mock.calls[0]![0]).toEqual({ _id: row._id, status: "ARCHIVED", deletedAt: { $ne: null } });
+  expect(update.mock.calls[0]![1]).toMatchObject({ $set: { deletedAt: null, status: "INACTIVE" } });
+  expect(alerts.syncAlert).toHaveBeenCalledWith(row._id, expect.anything());
+  expect(actions()).toEqual(["CLIENT_RESTORED"]);
+});
+
+it.each(["ACTIVE", "INACTIVE"])("rejects restore and permanent deletion for %s", async status => {
+  vi.spyOn(collection, "findOneAndUpdate").mockResolvedValue(null);
+  vi.spyOn(collection, "findOneAndDelete").mockResolvedValue(null);
+  vi.spyOn(collection, "findOne").mockImplementation(async filter => filter.status ? null : { ...row, status });
+  const deletion = vi.spyOn(Category.collection, "deleteMany");
+  await restore().expect(409);
+  await permanent().send(confirmation).expect(409);
+  expect(deletion).not.toHaveBeenCalled();
+  expect(actions()).toEqual([]);
+});
+
+it("requires strict confirmation and rejects a mismatch without cascading", async () => {
+  const claim = vi.spyOn(collection, "findOneAndDelete").mockResolvedValue(null);
+  vi.spyOn(collection, "findOne").mockResolvedValue(archived);
+  await permanent().send({}).expect(400);
+  await permanent().send({ ...confirmation, force: true }).expect(400);
+  expect(claim).not.toHaveBeenCalled();
+  const mismatch = { clientId: row.clientId + " " };
+  await permanent().send(mismatch).expect(400);
+  expect(claim.mock.calls[0]![0]).toMatchObject(mismatch);
+});
+
+function mockCascade() {
+  vi.spyOn(collection, "findOneAndDelete").mockResolvedValue(archived);
+  return [Category, ReviewDraft, ImportBatch, PromptEvent, Notification, Activity].map(model =>
+    vi.spyOn(model.collection, "deleteMany").mockResolvedValue({ acknowledged: true, deletedCount: 1 }));
+}
+
+it("scopes all six deletions and the content-free audit to the claimed client and transaction", async () => {
+  const writes = mockCascade();
+  const audit = vi.spyOn(ClientDeletion.collection, "insertOne").mockResolvedValue({ acknowledged: true, insertedId: row._id });
+  await permanent().send(confirmation).expect(204);
+  const options = expect.objectContaining({ session: lifecycleSession });
+  expect(collection.findOneAndDelete).toHaveBeenCalledWith(
+    { _id: row._id, ...confirmation, status: "ARCHIVED", deletedAt: { $ne: null } }, options);
+  for (const write of writes) expect(write).toHaveBeenCalledWith({ clientId: row._id }, options);
+  expect(audit).toHaveBeenCalledWith({ _id: row._id, actorId: "super-admin", deletedAt: expect.any(Date) }, options);
+});
+
+it("propagates a cascade failure to the transaction and never runs external cleanup", async () => {
+  const writes = mockCascade();
+  vi.mocked(collection.findOneAndDelete).mockResolvedValue({ ...archived, logoUrl: "/api/v1/assets/logos/" + crypto.randomUUID() + ".png" });
+  writes[2]!.mockRejectedValueOnce(new Error("rollback"));
+  const lookup = vi.spyOn(collection, "findOne");
+  await permanent().send(confirmation).expect(500);
+  expect(writes[3]).not.toHaveBeenCalled();
+  expect(lookup).not.toHaveBeenCalled();
+});
+
+it("allows only one archived claim when restoration and deletion compete", async () => {
+  mockCascade();
+  let state: string = "ARCHIVED";
+  vi.spyOn(collection, "findOneAndUpdate").mockImplementation(async filter => {
+    if (filter.status !== state) return null;
+    state = "INACTIVE";
+    return { ...row, status: state, deletedAt: null };
+  });
+  vi.mocked(collection.findOneAndDelete).mockImplementation(async filter => {
+    if (filter.status !== state) return null;
+    state = "DELETED";
+    return archived;
+  });
+  vi.spyOn(collection, "findOne").mockImplementation(async filter =>
+    state === "DELETED" || (filter.status && filter.status !== state) ? null : row);
+  const audit = vi.spyOn(ClientDeletion.collection, "insertOne").mockResolvedValue({ acknowledged: true, insertedId: row._id });
+  const [restored, deleted] = await Promise.all([restore(), permanent().send(confirmation)]);
+  expect([[200, 409], [404, 204]]).toContainEqual([restored.status, deleted.status]);
+  expect(audit.mock.calls.length + actions().length).toBe(1);
+});
+
+it.each([true, false])("checks logo references after commit and tolerates storage failures (shared=%s)", async shared => {
+  mockCascade();
+  const key = crypto.randomUUID() + ".png";
+  const logoUrl = "/api/v1/assets/logos/" + key;
+  vi.mocked(collection.findOneAndDelete).mockResolvedValue({ ...archived, logoUrl });
+  vi.spyOn(ClientDeletion.collection, "insertOne").mockResolvedValue({ acknowledged: true, insertedId: row._id });
+  let committed = false;
+  vi.mocked(mongoose.connection.transaction).mockImplementation(async work => {
+    const result = await work(lifecycleSession);
+    committed = true;
+    return result;
+  });
+  const lookup = vi.spyOn(collection, "findOne").mockImplementation(async () => shared ? { _id: new mongoose.Types.ObjectId() } : null);
+  const removeAsset = vi.fn(async () => { throw new Error("provider offline"); });
+  const local = createApp(config, { ...localLogos(), remove: removeAsset });
+  await request(local).delete(path + "/permanent").set("Cookie", cookie).set(headers).send(confirmation).expect(204);
+  expect(committed).toBe(true);
+  expect(lookup.mock.calls[0]![0]).toEqual({ logoUrl });
+  if (shared) expect(removeAsset).not.toHaveBeenCalled();
+  else expect(removeAsset).toHaveBeenCalledWith(key);
 });

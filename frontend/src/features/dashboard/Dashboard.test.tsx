@@ -3,6 +3,7 @@ import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, expect, it, vi } from 'vitest'
+import { Distribution } from './Distribution'
 import { api } from '../../api/client'
 import Dashboard from './Dashboard'
 
@@ -48,6 +49,9 @@ it('renders independent counts, activity, link targets and alert state', async (
   for (const text of ['6 active · 2 inactive', '60 used', '4 critical', '150 available prompts · 40 unavailable', '3 clients']) {
     expect(within(cards).getByText(text)).toBeTruthy()
   }
+  expect(screen.getByLabelText('Archived, 3, 27.3%')).toBeTruthy()
+  expect(screen.getByLabelText('Available, 150, 60%')).toBeTruthy()
+  expect(screen.getByLabelText('Closed, 2, 22.2%')).toBeTruthy()
   expect(await screen.findByText('Unknown client')).toBeTruthy()
   expect(screen.getByText('Profile updated')).toBeTruthy()
   expect((await screen.findByRole('link', { name: 'Example' })).getAttribute('href')).toBe('/admin/clients/' + alert.id)
@@ -92,4 +96,11 @@ it('pages alerts independently, retains missing-import semantics and reuses the 
   await userEvent.click(screen.getByLabelText('Previous page'))
   expect(await screen.findByText('Example')).toBeTruthy()
   expect(get).toHaveBeenCalledTimes(4)
+})
+
+it('shows an empty distribution without percentages or chart segments for zero totals', () => {
+  const { container } = render(<Distribution title="Clients" entries={[['Active', 0], ['Archived', 0]]} donut />)
+  expect(screen.getByText('No data available.')).toBeTruthy()
+  expect(container.querySelector('circle')).toBeNull()
+  expect(container.textContent).not.toContain('%')
 })

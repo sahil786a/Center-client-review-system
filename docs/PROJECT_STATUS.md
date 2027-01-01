@@ -345,3 +345,69 @@ Typecheck, production build, ESLint and all 102 frontend tests in 14 suites pass
 One synthetic workflow covered creation, PNG upload, confirmed JSON import, 1024 × 1024 QR download, anonymous prompt use, exhaustion, critical notification, reset, deactivation, reactivation and archival. A double-click produced one usage request. Enquiry submission, contact, notes and closure were verified. The test logo and enquiry were removed, the client was archived and verification logouts returned 204. No production approval. CCRS-013C remains deferred and CCRS-013 stays open.
 
 Repository-wide `git diff --check` passed before and after the documentation updates.
+
+## CCRS-FIX-005 — Flexible Google Business URL support
+
+Add Client, Edit Client and public QR pages accept allowlisted Google business, Maps, sharing, Search and review links. The existing 2,048-character limit remains.
+
+## CCRS-FIX-006 — Public QR categories and prompts
+
+Read-only development checks found no imports, categories or drafts for the active client. Its categories endpoint correctly returned HTTP 200 with an empty list. Populated inventory was tested with mocks only. Both typechecks and 40 focused tests passed.
+
+### CCRS-FIX-006 — Simplified public interaction
+
+Categories remain visible while customers browse prompts and write inline. Only locally authored text is copied. Both typechecks and 42 targeted tests passed (14 frontend, 28 backend). Clipboard, navigation and database behavior were tested with mocks.
+
+## CCRS-FIX-008 — Public question cards
+
+Selecting a question copies it for reference, records prompt usage and opens the business’s Google link. The page no longer collects written feedback. Usage does not establish that a review was published.
+
+## CCRS-FIX-009 — Responsive public QR page
+
+All 16 targeted tests passed. Headless Chrome with synthetic API responses verified the selected topic layout at 320, 360, 390, 768, 1024, 1440 and 1920 px. Controls measured at least 44 px tall with no horizontal page overflow.
+
+## DigiRank360 frontend redesign
+
+The admin shell, dashboard, client management, alerts, enquiries, authentication, marketing and public feedback views share the new visual system. Routes and API contracts are unchanged.
+
+Headless Chrome checks used intercepted responses at 360, 390, 768, 1024, 1440 and 1920 px. No horizontal overflow was detected in the measured page, table, card and dialog elements. The checks included the mobile drawer, sidebar collapse, enquiry dialogs, public topic selection and invalid QR links. The QR image download endpoint was unavailable in the browser fixture. Live API, Google navigation, device clipboard behavior and load testing were outside this check.
+
+Frontend typecheck, lint and production build passed. All 141 tests passed across 15 files with a single worker and a 15-second test timeout.
+
+## Homepage product walkthrough
+
+Typecheck, lint, production build and 19 website and route tests passed. Headless Chrome checked horizontal overflow at 360, 768, 1024 and 1440 px. Additional checks covered timeline progress, feature reveals, manual and offscreen demo pausing, reduced motion, keyboard FAQ expansion and opening the existing enquiry dialog. Live submission and physical devices were not tested.
+
+## Homepage layout verification
+
+Headless Chrome measured each post-hero section at the available viewport height below the 68 px header at 1280×720, 1366×768, 1440×800, 1920×1080 and 1024×768. The first FAQ answer also fit when expanded. Content edges matched the hero and no horizontal overflow was detected at those sizes or at 360, 390, 430 and 768 px wide. At 360 px the header menu linked to the FAQ below the sticky header and Get Started opened the enquiry dialog.
+
+## Homepage hero verification
+
+Headless Chrome verified single-pass five-second animation timing, replay, reduced motion, the enquiry dialog and process anchor. The hero fit below the header without horizontal overflow at 360×800, 390×844, 430×932, 768×1024, 1024×768, 1280×720, 1366×768, 1440×800 and 1920×1080. All 20 website and routing tests, typecheck, lint and production build passed. Enquiry tests used mocked responses.
+
+## Homepage refinements verification
+
+All 20 targeted website and routing tests passed. Local Chrome showed one header through repeated Home, About and Services navigation. Both demos advanced to a second cycle automatically and paused off screen. Nine viewport sizes from 360 to 1920 px showed no horizontal overflow. A computed color check covered 115 visible text elements against solid backgrounds in reduced-motion mode, with none below 4.5:1. That check excludes photography and text embedded in screenshots.
+
+## Marketing layout and motion checks
+
+Headless Chrome kept the same single header DOM node across About, Services and Home. Both demos looped, responded to pause and resume, and paused off screen. Reduced motion stopped the animations. Hover and keyboard focus were compared for ten interaction types. Nine viewport sizes from 360 to 1920 px showed no horizontal page overflow. Computed contrast checks found no page text below 4.5:1 and used a white underlying image for a conservative industry overlay check. Text rasterized into screenshots was excluded.
+
+## Marketing enquiry verification
+
+The 21 targeted website and route tests, frontend typecheck, lint and production build passed. Headless Chrome checked navigation and the shared header on /, /about and /services. Layout checks covered 360, 390, 640, 768, 1024, 1280 and 1440 px. Browser checks included the Google highlight, popup triggers, dismissal via X, Escape and backdrop, keyboard focus cycling and return, scroll locking, draft retention, failed confirmation, retry, successful submission and reset after closing a successful popup. API calls were intercepted. No live enquiry was sent.
+
+## CCRS-FIX-010 — Frontend refinement
+
+Reviewed the marketing pages, admin screens, component preview, public feedback and fallback routes in Chrome at 320, 360, 390, 768, 1024, 1280, 1440 and 1920px. Browser checks used intercepted API fixtures, including client creation, PNG selection, JSON drop and import preview. No live writes or load tests were performed.
+
+Frontend typecheck, lint and production build passed. The final full run passed 144 of 146 tests. Home and About timed out during lazy loading. All 12 route tests passed in isolation, including Alerts, which had timed out on an earlier run.
+
+## CCRS-FIX-011 — Archived client lifecycle complete
+
+Archived profiles support confirmed restoration to INACTIVE and exact-ID permanent deletion. The original QR resumes service only after manual activation. The [schema guide](DATABASE_SCHEMA.md#ccrs-fix-011--terminal-deletion-and-restoration) covers the audit, transactional scope and manual logo cleanup retry.
+
+Automated checks passed for all 168 backend tests and all 148 frontend tests, both typechecks and builds, and frontend lint. The sandbox denied local HTTP listeners on the first backend attempt. The suite passed with loopback access. The CCRS-FIX-010 route timeouts did not recur in the single full frontend rerun. Timeouts were unchanged.
+
+Live verification used a local HTTP instance of the development app and ccrs_development. From backend, run `node --env-file=.env --import tsx scripts/verify-client-lifecycle.mjs` with the development database idle. Two synthetic runs exercised both archive paths, restoration, manual activation, QR reuse, preserved usage, authorization, invalid transitions and confirmation, alert reconciliation, rollback on injected audit failure, scoped deletion and logo removal. Each race had one winner. Delete/restore returned 204/404 and 409/200 respectively. The second run also compared prior activity entries and intermediate dashboard counts. Synthetic profiles were removed and minimal deletion audits remain. No browser or load run was performed.

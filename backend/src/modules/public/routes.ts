@@ -13,6 +13,7 @@ const uuid = z.uuidv4();
 const empty = z.strictObject({});
 const languageFilter = z.strictObject({ language: z.enum(languages).optional() });
 const promptFilter = languageFilter.extend({
+  page: z.string().regex(/^[1-9]\d{0,3}$/).transform(Number).pipe(z.int().max(2000)).optional(),
   category: z.string().trim().min(1).max(256).regex(/^[^\p{Cc}]+$/u),
 });
 const useBody = z.strictObject({ usageToken: z.string().min(1).max(8192) });
@@ -72,11 +73,12 @@ export function publicRoutes(config: AppConfig) {
 
   router.get("/:publicId/prompts", perMinute(10), resolveClient, async (req, res) => {
     const { id, publicId, googleReviewUrl } = res.locals.client;
-    const rows = await selectPrompts(id, parse(promptFilter, req.query));
-    const prompts = rows.map(({ text, language, ...selection }) => ({
+    const filter = parse(promptFilter, req.query);
+    const rows = await selectPrompts(id, filter);
+    const prompts = rows.slice(0, 5).map(({ text, language, ...selection }) => ({
       text, language, ...tokens.issue(publicId, selection),
     }));
-    res.json({ prompts, googleReviewUrl });
+    res.json({ prompts, googleReviewUrl, ...(filter.page && { hasMore: rows.length > 5 }) });
   });
 
   router.post("/:publicId/prompts/:promptId/use", perMinute(15), resolveClient,

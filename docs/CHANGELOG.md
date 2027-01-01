@@ -209,3 +209,69 @@ Added business QR pages with optional multilingual prompts, local drafting and i
 ## CCRS-F014 — Frontend integration and optimization complete
 
 Deferred AdminGate and the public enquiry form, renamed the remaining NotFound module and fixed dialog focus restoration before unmount. Updated async form tests and integration documentation. The JavaScript entry fell from 525.55 to 398.59 kB, clearing the Vite warning.
+
+## CCRS-FIX-005 — Flexible Google Business URL support
+
+Preserve Google link parameters and fragments after trimming. Block known redirect paths, simplify form guidance and label the public action “Open on Google”.
+
+## CCRS-FIX-006 — Public QR categories and prompts
+
+Show enabled topics as selectable cards with category and language specific pages of up to five prompts. Keep Google access and personal drafting available without inventory. Unpaged API calls retain random selection.
+
+### CCRS-FIX-006 — Simplified public interaction
+
+Replaced the permanent editor and page navigation with expandable prompt cards and Load More. Copying customer text precedes secure prompt usage. Successful usage removes the card and opens the stored Google link. Direct Google access remains independent.
+
+## CCRS-FIX-008 — Public question cards
+
+Removed the inline editor. Question cards copy the original question for reference and open Google after secure usage confirmation. The direct Google link remains available.
+
+## CCRS-FIX-009 — Public QR design
+
+Grouped business branding, language and Google access in the header. Added logo fallback, topic icons, responsive grids, a sticky desktop sidebar and visible feedback while copying a question. The secure usage and navigation sequence is unchanged.
+
+## Public category icons
+
+Public feedback topics now use a shared Lucide icon resolver across industries. Exact category IDs and names take priority over whole keywords. Unrecognized topics use the same message icon without changing client data or filters.
+
+## Frontend redesign — DigiRank360
+
+Applied locally hosted Inter, neutral surfaces, shared control and table styles, visible focus states and reduced-motion support across marketing, login, QR and admin routes. The admin profile menu contains Sign out. Client, alert and enquiry lists use labeled cards on narrow screens.
+
+Dashboard charts use the existing summary response. The client donut includes archived clients alongside active and inactive clients. The Total clients card retains the API total. Prompt availability and enquiry status reflect current counts. No trend or published review count is inferred. QR selection, copying, usage tracking and Google navigation retain their existing behavior.
+
+## Homepage product walkthrough
+
+Added seven sections after the existing hero, sticky section links, a keyboard-operated FAQ and Get Started actions that open the existing enquiry dialog. The homepage uses local Manrope, CSS and IntersectionObserver. Product illustrations use sample data and the Google review illustration starts blank.
+
+The six industry photos in `frontend/public/landing` use the [Unsplash License](https://unsplash.com/license). Each numeric filename identifies the original at `https://images.unsplash.com/photo-{filename without extension}`. The other four WebPs are local product captures with intercepted sample responses. The demonstration QR encodes plain sample text.
+
+## Homepage alignment and navigation
+
+The homepage now uses a single sticky header for page links, section anchors and Get Started. Existing in-section enquiry actions remain available as Enquire. Shared content widths align the header, hero, walkthrough and footer. The walkthrough uses Plus Jakarta Sans headings and Inter body text, with viewport-height sections on desktop and stacked layouts below 1024 px.
+
+## Homepage hero
+
+Added a responsive QR stand and phone preview to the homepage. The five-second demo plays once and can be replayed. Reduced-motion users see the final preview. The sample chips and Continue to Google highlight are illustrative overlays on the public-page screenshot. Get Started opens the existing enquiry form and See how it works links to the process section.
+
+## Homepage visual refinements
+
+Kept the site header and main region mounted across page changes. The hero demo now loops automatically with an optional Pause control, alongside the independent looping customer demo. Both pause off screen and respect reduced motion. Reduced heading and body sizes, simplified the feature grid, darkened photo overlays, added a black dashboard surround and introduced subtle hover feedback.
+
+## Shared marketing layout and accessible demos
+
+Home, About and Services now use one parent route with a sticky header and an outlet for page content. Reduced heading sizes, removed icon backgrounds, and matched hover and keyboard feedback across the homepage. The dashboard preview has a charcoal surround. The hero highlights Open on Google for 1.5 seconds before fading into the next scan. Both looping demos include independently labelled pause and play controls, pause out of view and show a static preview under reduced motion. Enquiry submission and public QR behavior are unchanged.
+
+## Shared marketing navigation and enquiry form
+
+Home, About and Services share the sticky three-link header and outline Enquire button. The hero animates a ring around the Google button already in the screenshot. A reusable four-field enquiry form appears after the Home FAQ and in the marketing dialog. The dialog preserves an unfinished draft in memory across openings and switches to a bottom sheet below 640 px. The floating action docks in the footer when the inline section is visible. Submission still requires a 201 response with received set to true.
+
+## CCRS-FIX-010 — Frontend CSS and upload controls
+
+Aligned admin controls, dialogs, responsive navigation, charts, tables and form spacing. Tables switch to labelled rows based on available space. Add Client and Client Profile share keyboard-accessible PNG and JSON drop areas with file details, validation feedback and contained logo previews. Refined mobile QR controls and marketing footer alignment. The import confirmation, upload limits and API contracts are unchanged.
+
+## CCRS-FIX-011 — Archived client lifecycle
+
+Super Admins can restore an archived client as inactive, then activate it separately to reopen the original QR link. Archived profiles show the archive date, preserved unused inventory, zero public availability and both histories.
+
+Permanent deletion requires the exact displayed client ID. A transaction removes client-owned data and records a minimal deletion audit. Logo cleanup runs after commit. See [database schema](DATABASE_SCHEMA.md#ccrs-fix-011--terminal-deletion-and-restoration) for manual retry instructions.

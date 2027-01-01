@@ -1,6 +1,8 @@
+import { Brand } from '../components/Brand'
+import { DropdownMenu } from '../components/ui/overlays'
 import { NotificationBell } from '../features/notifications/NotificationBell'
-import { useEffect, useRef, useState } from 'react'
-import { Bell, LayoutDashboard, LogOut, Menu, MessagesSquare, PanelLeft, PanelsTopLeft, UserPlus, Users, X } from 'lucide-react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Bell, LayoutDashboard, Menu, MessagesSquare, PanelLeft, UserPlus, Users, X } from 'lucide-react'
 import { Link, matchPath, Outlet, useLocation } from 'react-router-dom'
 import { Button } from '../components/ui/controls'
 import { Breadcrumb } from '../components/ui/display'
@@ -24,7 +26,7 @@ function Navigation({ active, compact = false, onNavigate }: {
     {links.map(({ to, label, icon: Icon }) =>
       <Link key={to} to={to} aria-current={active === to ? 'page' : undefined}
         title={compact ? label : undefined} onClick={onNavigate}
-        className="flex h-control items-center gap-3 rounded-ui px-3 text-sm font-medium text-zinc-600 hover:bg-zinc-100 aria-[current=page]:bg-primary aria-[current=page]:text-white">
+        className={`flex h-control items-center gap-3 rounded-ui ${compact ? 'justify-center' : 'px-3'} text-sm font-medium text-zinc-600 hover:bg-zinc-100 aria-[current=page]:bg-subtle aria-[current=page]:text-primary`}>
         <Icon aria-hidden size={18} /><span className={compact ? 'sr-only' : undefined}>{label}</span>
       </Link>)}
   </nav>
@@ -45,7 +47,7 @@ export function AdminLayout({ admin }: { admin: { email: string } }) {
     { label: details ? 'Client details' : current?.label ?? 'Page not found' },
   ]
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const dialog = drawer.current
     if (dialog?.open) dialog.close()
     content.current?.focus({ preventScroll: true })
@@ -77,16 +79,16 @@ export function AdminLayout({ admin }: { admin: { email: string } }) {
 
   return <div className="flex min-h-dvh">
     <a href="#admin-content" className="sr-only focus:not-sr-only focus:fixed focus:z-20 focus:bg-surface focus:p-3">Skip to content</a>
-    <aside id="sidebar" className={`sticky top-0 hidden h-dvh shrink-0 overflow-y-auto border-r border-border bg-surface lg:block ${compact ? 'w-[68px]' : 'w-sidebar'}`}>
-      <div className="flex h-header items-center gap-3 border-b border-border px-5 font-semibold">
-        <PanelsTopLeft aria-hidden size={24} /><span className={compact ? 'sr-only' : undefined}>CCRS</span>
+    <aside id="sidebar" className={`sticky top-0 hidden h-dvh shrink-0 overflow-x-hidden overflow-y-auto border-r border-border bg-surface lg:block ${compact ? 'w-[68px]' : 'w-sidebar'}`}>
+      <div className="grid grid-cols-1 h-header place-items-center border-b border-border px-2">
+        <Brand />
       </div>
       <Navigation active={active} compact={compact} />
     </aside>
     <dialog id="mobile-navigation" ref={drawer} aria-label="Admin menu"
       className="fixed inset-y-0 left-0 m-0 h-dvh max-h-none w-sidebar max-w-[90vw] bg-surface text-text">
       <div className="flex h-header items-center justify-between border-b border-border px-4">
-        <strong>CCRS</strong>
+        <Brand />
         <Button variant="ghost" aria-label="Close navigation" onClick={() => drawer.current?.close()}><X size={18} /></Button>
       </div>
       <Navigation active={active} onNavigate={() => {
@@ -104,18 +106,18 @@ export function AdminLayout({ admin }: { admin: { email: string } }) {
           onClick={() => setCompact(!compact)}><PanelLeft size={18} /></Button>
         <div className="hidden sm:block"><Breadcrumb items={crumbs} /></div>
         <NotificationBell />
-        <div className="flex min-w-0 items-center gap-2 border-l border-border pl-3" title={admin.email}>
-          <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-full bg-zinc-100 text-sm font-semibold">{admin.email.charAt(0).toUpperCase()}</span>
-          <div className="sr-only sm:not-sr-only sm:min-w-0">
-            <p className="text-sm font-medium">Super Admin</p>
-            <p className="max-w-48 truncate text-xs text-muted">{admin.email}</p>
-          </div>
+        <div className="border-l border-border pl-2">
+          <DropdownMenu label="Admin profile" items={[{ label: 'Sign out', disabled: leaving, onSelect: signOut }]}
+            triggerContent={<>
+              <span aria-hidden className="grid size-8 place-items-center rounded-full bg-subtle font-semibold">{admin.email.charAt(0).toUpperCase()}</span>
+              <span className="hidden text-left sm:block">
+                <span className="block text-[13px]">Super Admin</span>
+                <span className="block max-w-48 truncate text-xs font-normal text-secondary">{leaving ? 'Signing out…' : admin.email}</span>
+              </span>
+            </>} />
         </div>
-        <Button variant="ghost" aria-label="Sign out" loading={leaving} onClick={signOut}>
-          <LogOut aria-hidden size={16} /><span className="hidden lg:inline">Sign out</span>
-        </Button>
       </header>
-      <main ref={content} id="admin-content" tabIndex={-1} className="scroll-mt-header p-4 sm:p-content">
+      <main ref={content} id="admin-content" tabIndex={-1} className="mx-auto max-w-[1480px] scroll-mt-header p-4 sm:p-content">
         <div className="mb-4 sm:hidden"><Breadcrumb items={crumbs} /></div>
         {failed && <p className="mb-4 text-sm text-red-700" role="alert">Sign out failed. Please try again.</p>}
         <Outlet />

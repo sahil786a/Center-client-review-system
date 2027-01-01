@@ -1,3 +1,4 @@
+import { ClientUpload } from './ClientUpload'
 import { useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { api } from '../../api/client'
@@ -18,22 +19,20 @@ function ImportPanel({ id, change }: { id: string; change: Change }) {
   const preview = useMutation({ mutationFn: previewImport, retry: false, networkMode: 'always' })
   const report = preview.data
   const busy = preview.isPending || change.pending
-  return <Card className="grid content-start gap-4">
+  return <Card className="grid grid-cols-1 content-start gap-4">
     <h2 className="font-semibold">Import inventory</h2>
-    <FormField label="JSON inventory" helper="Up to 10 MiB. Use reusable feedback prompts only." error={error}>
-      {props => <Input {...props} className="py-2" type="file" accept="application/json" disabled={busy}
-        onChange={event => {
-          preview.reset()
-          setSubmitted(false)
-          const result = formSchema.shape.inventory.safeParse(event.target.files?.[0])
-          setFile(result.data)
-          setError(result.success ? '' : result.error.issues[0].message)
-        }} />}
-    </FormField>
+    <ClientUpload kind="inventory" file={file} disabled={busy} busy={preview.isPending} error={error}
+      onChange={next => {
+        preview.reset()
+        setSubmitted(false)
+        const result = formSchema.shape.inventory.safeParse(next)
+        setFile(next)
+        setError(result.success ? '' : result.error.issues[0].message)
+      }} />
     {preview.isError && <p role="alert">Preview failed. Check the file and try again.</p>}
-    {!report && <Button disabled={!file || busy} loading={preview.isPending}
+    {!report && <Button disabled={!file || !!error || busy} loading={preview.isPending}
       onClick={() => { if (file) { setSubmitted(false); preview.mutate({ id, file }) } }}>Preview inventory</Button>}
-    {report && <div className="grid gap-3 text-sm">
+    {report && <div className="grid gap-3 rounded-ui bg-background p-4 text-sm tabular-nums">
       <p>{report.validRecords} valid · {report.duplicates} duplicates · {report.errorCount} errors</p>
       <ul className="max-h-40 overflow-auto break-all">{report.categoryCounts.map(row =>
         <li key={row.categoryId}>{row.categoryId}: {row.count}</li>)}</ul>
@@ -63,11 +62,12 @@ function CategoryRow({ category, update, pending }: {
   const [edit, setEdit] = useState(false)
   const [error, setError] = useState('')
   return <tr>
-    <td className="break-all">{category.name}<span className="block text-xs text-muted">{category.categoryId}</span></td>
-    <td>{category.total}</td><td>{category.used}</td><td>{category.available}</td>
-    <td>{update ? <Switch aria-label={`Enable ${category.name}`} checked={category.enabled} disabled={pending}
-      onChange={event => update({ enabled: event.target.checked })} /> : category.enabled ? 'Yes' : 'No'}</td>
-    {update && <td>
+    <td data-label="Category" className="break-all">{category.name}<span className="block text-xs text-muted">{category.categoryId}</span></td>
+    <td data-label="Total">{category.total}</td><td data-label="Used">{category.used}</td>{!update && <td data-label="Unused">{category.total - category.used}</td>}
+    <td data-label={update ? 'Available' : 'Publicly available'}>{update ? category.available : 0}</td>
+    <td data-label="Enabled">{update ? <label className="inline-flex min-h-11 items-center"><Switch aria-label={`Enable ${category.name}`} checked={category.enabled} disabled={pending}
+      onChange={event => update({ enabled: event.target.checked })} /></label> : category.enabled ? 'Yes' : 'No'}</td>
+    {update && <td data-label="Actions">
       <Button variant="ghost" disabled={pending} aria-label={`Rename ${category.name}`}
         onClick={() => { setError(''); setEdit(true) }}>Rename</Button>
       <Modal open={edit} title="Rename category" onClose={() => setEdit(false)}>
@@ -126,10 +126,10 @@ function Batch({ client, change }: Props) {
     </div>}
     {filtered && query.isError ? <ErrorState title="Could not load inventory" action={<Button loading={query.isFetching} onClick={() => void query.refetch()}>Retry</Button>} />
       : !data ? <Spinner label="Loading inventory" /> : <>
-        <p className="text-sm tabular-nums">{data.total} total · {data.used} used · {data.available} available</p>
+        {!readOnly && <p className="text-sm tabular-nums">{data.total} total · {data.used} used · {data.available} available</p>}
         {!data.categories.length ? <EmptyState title="No categories" /> :
-          <Table caption="Inventory by category">
-            <thead><tr><th>Category</th><th>Total</th><th>Used</th><th>Available</th><th>Enabled</th>{!readOnly && <th>Actions</th>}</tr></thead>
+          <Table className="stackable" caption="Inventory by category">
+            <thead><tr><th>Category</th><th>Total</th><th>Used</th> {readOnly && <th>Unused</th>}<th>{readOnly ? 'Publicly available' : 'Available'}</th><th>Enabled</th>{!readOnly && <th>Actions</th>}</tr></thead>
             <tbody>{data.categories.map(item => <CategoryRow key={item.categoryId} category={item} pending={change.pending}
               update={readOnly ? undefined : patch => change.run('Category updated', () =>
                 api.patch(path + '/categories/' + encodeURIComponent(item.categoryId), { batchId: data.batchId, ...patch }, operation()))} />)}</tbody>
@@ -144,6 +144,11 @@ export function Inventory({ client, change }: Props) {
     <Card className="grid grid-cols-1 gap-4">
       <h2 className="font-semibold">Prompt inventory</h2>
       {client.status !== 'ACTIVE' && <p className="text-sm">Public access and warnings are suspended.</p>}
+      {client.status === 'ARCHIVED' && <dl className="grid grid-cols-2 gap-4 rounded-ui bg-background p-4 sm:grid-cols-4">
+        {Object.entries({ Total: data.total, Used: data.used, Unused: data.total - data.used, 'Publicly available': 0 })
+          .map(([label, count]) => <div key={label}><dt className="text-xs text-zinc-600">{label}</dt>
+            <dd className="mt-1 text-lg font-semibold tabular-nums">{count}</dd></div>)}
+      </dl>}
       {warning && <p role="status" className="text-sm">
         <Badge variant={warning.severity === 'CRITICAL' ? 'danger' : 'warning'}>
           {client.inventoryState === 'LOW' ? 'Low inventory' : 'Exhausted'}

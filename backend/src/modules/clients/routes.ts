@@ -1,3 +1,4 @@
+import { deletePermanently, restoreClient } from "./lifecycle.js";
 import { actor, record, type Actor } from "../activity/record.js";
 import { activityHistory, importHistory, historySummary } from "../activity/history.js";
 import mongoose from "mongoose";
@@ -175,6 +176,15 @@ export function clientRoutes(config: AppConfig, storage: LogoStorage) {
 
   router.patch("/:id/status", protect, async (req, res) => {
     res.json({ client: dto(await change(req.params.id, validate(statusBody, req.body), actor(req, res))) });
+  });
+
+  router.post("/:id/restore", protect, async (req, res) => {
+    res.json({ client: dto(await restoreClient(req.params.id, actor(req, res))) });
+  });
+
+  router.delete("/:id/permanent", protect, async (req, res) => {
+    await deletePermanently(req.params.id, req.body, actor(req, res), storage);
+    res.status(204).end();
   });
 
   router.delete("/:id", protect, async (req, res) => {

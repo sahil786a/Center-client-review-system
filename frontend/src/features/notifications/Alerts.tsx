@@ -1,10 +1,11 @@
+import { CircleAlert, TriangleAlert } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import { api } from '../../api/client'
 import { Button, Select, Spinner } from '../../components/ui/controls'
-import { Badge, EmptyState, ErrorState, PageHeader, Pagination, StatCard, Table } from '../../components/ui/display'
+import { Badge, EmptyState, ErrorState, PageHeader, Pagination, Skeleton, StatCard, Table } from '../../components/ui/display'
 import { ConfirmDialog } from '../../components/ui/overlays'
 import { base, directoryQuery, notifications, summaryQuery, type Filters } from './queries'
 
@@ -86,20 +87,20 @@ export default function Alerts() {
     {mark.isError && <p role="alert">Could not update read status. Check the list before retrying.</p>}
     {mark.isPending && <Spinner label="Updating alerts" />}
     {list.isError ? <ErrorState title="Unable to load alerts" action={<Button onClick={() => void list.refetch()}>Retry</Button>} />
-      : !list.data ? <Spinner label="Loading alerts" />
+      : !list.data ? <div role="status" aria-label="Loading alerts"><Skeleton className="h-64" /></div>
       : !list.data.notifications.length ? <EmptyState title="No matching alerts" /> :
-        <Table caption="Inventory notifications">
+        <Table className="stackable" caption="Inventory notifications">
           <thead><tr>{['Client', 'Message', 'Available', 'Severity', 'Created', 'Status', 'Read status'].map(label =>
             <th key={label}>{label}</th>)}</tr></thead>
-          <tbody>{list.data.notifications.map(row => <tr key={row.id}>
-            <td><Link className="font-medium underline underline-offset-4" to={'/admin/clients/' + row.clientId}>
+          <tbody>{list.data.notifications.map(row => <tr key={row.id} className={!row.readAt && row.status === 'ACTIVE' ? 'bg-blue-50/40' : undefined}>
+            <td data-label="Client"><Link className="font-medium underline underline-offset-4" to={'/admin/clients/' + row.clientId}>
               {names.get(row.clientId) ?? row.clientId}
             </Link></td>
-            <td className="min-w-44 py-3">{row.message}</td>
-            <td>{row.availableCount}</td>
-            <td><Badge variant={row.severity === 'CRITICAL' ? 'danger' : 'warning'}>{row.severity}</Badge></td>
-            <td>{new Date(row.createdAt).toLocaleString()}</td><td>{row.status}</td>
-            <td>{row.readAt ? 'Read' : <Button variant="outline" className="whitespace-nowrap" disabled={mark.isPending}
+            <td data-label="Message" className="py-3">{row.message}</td>
+            <td data-label="Available">{row.availableCount}</td>
+            <td data-label="Severity"><Badge variant={row.status === 'RESOLVED' ? 'neutral' : row.severity === 'CRITICAL' ? 'danger' : 'warning'}><span className="inline-flex items-center gap-1">{row.severity === 'CRITICAL' ? <CircleAlert aria-hidden size={14} /> : <TriangleAlert aria-hidden size={14} />}{row.severity}</span></Badge></td>
+            <td data-label="Created">{new Date(row.createdAt).toLocaleString()}</td><td data-label="Status">{row.status}</td>
+            <td data-label="Read status">{row.readAt ? 'Read' : <Button variant="outline" className="whitespace-nowrap" disabled={mark.isPending}
               onClick={() => read(row.id)}>Mark as read</Button>}</td>
           </tr>)}</tbody>
         </Table>}

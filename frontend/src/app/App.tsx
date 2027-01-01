@@ -9,7 +9,9 @@ import { readEnvironment } from '../config/env'
 import { NotFound } from '../pages/NotFound'
 
 const AdminGate = lazy(() => import('../features/auth/AdminGate').then(({ AdminGate }) => ({ default: AdminGate })))
-const Website = lazy(() => import('../features/public/Website'))
+const loadWebsite = () => import('../features/public/Website')
+const Website = lazy(loadWebsite)
+const WebsitePage = lazy(() => loadWebsite().then(({ WebsitePage }) => ({ default: WebsitePage })))
 const Feedback = lazy(() => import('../features/public/Feedback'))
 const ClientProfile = lazy(() => import('../features/clients/ClientProfile'))
 const Clients = lazy(() => import('../features/clients/Clients'))
@@ -25,9 +27,11 @@ export function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <Routes>
-        <Route path="/" element={<Suspense fallback={<Spinner />}><Website /></Suspense>} />
-        <Route path="/about" element={<Suspense fallback={<Spinner />}><Website /></Suspense>} />
-        <Route path="/services" element={<Suspense fallback={<Spinner />}><Website /></Suspense>} />
+        <Route element={<Suspense fallback={<Spinner />}><Website /></Suspense>}>
+          <Route index element={<WebsitePage page="Home" />} />
+          <Route path="about" element={<WebsitePage page="About" />} />
+          <Route path="services" element={<WebsitePage page="Services" />} />
+        </Route>
         <Route path="/admin" element={<Suspense fallback={<Spinner label="Loading admin" />}><AdminGate /></Suspense>}>
           <Route index element={<Navigate to="/admin/dashboard" replace />} />
           <Route path="login" element={null} />
@@ -46,11 +50,11 @@ export function App() {
         <Route path="*" element={<NotFound />} />
       </Routes>
       <Toaster position="top-right" toastOptions={{
-        className: 'text-sm',
+        className: 'text-sm', duration: 4500,
         style: {
           background: 'var(--color-surface)', color: 'var(--color-text)',
           border: '1px solid var(--color-border)', borderRadius: 'var(--radius-ui)',
-          boxShadow: '0 2px 6px rgb(0 0 0 / 6%)',
+          boxShadow: '0 4px 16px rgb(0 0 0 / 6%)',
         },
         success: { iconTheme: { primary: 'var(--color-success)', secondary: 'white' } },
         error: { iconTheme: { primary: 'var(--color-danger)', secondary: 'white' } },

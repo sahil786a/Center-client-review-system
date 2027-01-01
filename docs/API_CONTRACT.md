@@ -50,10 +50,18 @@ POST, PATCH and DELETE also require the configured Origin and
 | PATCH /:id | At least one creation field | 200 with client |
 | PATCH /:id/status | status of ACTIVE or INACTIVE | 200 with client |
 | DELETE /:id | None | 204 after archiving |
+| POST /:id/restore | None | 200 with `{client}` in INACTIVE status |
+| DELETE /:id/permanent | JSON `{"clientId":"CL-…"}` | 204 after permanent deletion |
 
 Owner and business names are trimmed with limits of 120 and 160 characters.
-Supported HTTPS review links are `g.page/r/<code>/review` and
-`search.google.com/local/writereview?placeid=<place-id>`. Validation checks
+The Google Review URL accepts HTTPS links up to 2,048 characters after trimming.
+Allowed hosts are `g.page`, `google.com`, `www.google.com`, `google.co.in`,
+`www.google.co.in`, `search.google.com`, `maps.google.com`, `maps.app.goo.gl`,
+`goo.gl` (only `/maps/<link>`), `share.google` and `business.google.com`.
+Credentials, nonstandard ports and known redirect paths are rejected. Query
+parameters and fragments are preserved. No Place ID or review fragment is
+required. The server does not resolve links. Google may open a listing or
+search results instead of a review composer. Validation checks
 link format only. Send only documented fields. Validated objects reject unknown keys. Unused inputs may be ignored.
 
 A client contains id, clientId, publicId, ownerName, businessName, slug,
@@ -68,7 +76,7 @@ businessName or clientId (up to 100 characters). Archived clients appear only
 with status=ARCHIVED. ACTIVE and INACTIVE filters are also supported.
 
 Invalid inputs return 400. Missing or archived targets return 404 for default details
-and mutations. See CCRS-010 for authorized archived reads. Exhausted identifier retries return 409. Authentication and
+and ordinary mutations. See CCRS-010 for authorized archived reads. Exhausted identifier retries return 409. Authentication and
 authorization failures return 401 and 403 respectively.
 
 ## CCRS-005 — Client logos and QR downloads
@@ -186,7 +194,7 @@ These routes require no account or cookies. Responses use
 | --- | --- | --- |
 | GET (base path) | No query | 200 with businessName, logoUrl, googleReviewUrl and availability |
 | GET /categories | Optional language | 200 with categories, an array of categoryId, name and available |
-| GET /prompts | Required category, optional language | 200 with prompts and googleReviewUrl |
+| GET /prompts | Required category, optional language and page | 200 with prompts and googleReviewUrl, plus hasMore when paged |
 | POST /prompts/:promptId/use | JSON object with only usageToken | 204 with no body |
 
 The profile's logoUrl is null or an API-relative public asset path.
@@ -203,7 +211,9 @@ and missing imports return an empty prompts array. Unknown query keys and
 duplicate parameters are invalid.
 
 Each prompt contains text, language, a random UUID v4 promptId and an opaque
-usageToken. Up to five distinct available prompts are sampled per request.
+usageToken. Without page, up to five distinct available prompts are sampled.
+Pass page (1–2000) for five at a time ordered by draftId and a boolean
+hasMore. Pages reflect current availability and may shift as prompts are used.
 Selection is read-only. Submit the matching token within five minutes only
 when the customer uses the selected prompt. The body has this shape:
 
@@ -278,12 +288,12 @@ include these admin fields.
 
 All paths below start with `/api/v1/admin/clients/:id`. Use the 24-hex internal client ID. These GETs require a Super Admin session and return 200 with no-store caching.
 
-- `GET /activity` returns `{activities, pagination}`. Each item has `id, action, actorType, actorId, requestId, createdAt, metadata`. Metadata may contain `fields, categoryRef, batchId, resetEventId`. The optional exact `action` filter accepts CLIENT_CREATED, PROFILE_UPDATED, CLIENT_ACTIVATED, CLIENT_DEACTIVATED, CLIENT_ARCHIVED, LOGO_UPLOADED, LOGO_REPLACED, LOGO_REMOVED, CATEGORY_UPDATED, CATEGORY_ENABLED, CATEGORY_DISABLED, INVENTORY_IMPORTED, INVENTORY_REPLACED or INVENTORY_RESET. Combined category edits use the availability action and list both field names.
+- `GET /activity` returns `{activities, pagination}`. Each item has `id, action, actorType, actorId, requestId, createdAt, metadata`. Metadata may contain `fields, categoryRef, batchId, resetEventId`. The optional exact `action` filter accepts CLIENT_CREATED, PROFILE_UPDATED, CLIENT_ACTIVATED, CLIENT_DEACTIVATED, CLIENT_ARCHIVED, CLIENT_RESTORED, LOGO_UPLOADED, LOGO_REPLACED, LOGO_REMOVED, CATEGORY_UPDATED, CATEGORY_ENABLED, CATEGORY_DISABLED, INVENTORY_IMPORTED, INVENTORY_REPLACED or INVENTORY_RESET. Combined category edits use the availability action and list both field names.
 - `GET /imports` returns `{imports, pagination}`. Each item has `batchId, outcome, recordCount, categoryCounts, createdAt, completedAt`. Each category count has `categoryId, count`. Filter by optional `outcome` of PENDING, SUCCEEDED, FAILED or CONFLICT.
 - Both histories include archived clients. Optional `page` (1–100000, default 1), `limit` (1–100, default 20), `from` (inclusive) and `to` (exclusive) apply to both. Supply ISO datetimes with Z or offset, from before to. Sort by creation time then ObjectId descending. Pagination contains `page, limit, total, pages`.
 - `GET /api/v1/admin/clients/:id` returns `{client}`. Optional `includeArchived=true|false` defaults to false. Existing details including logoUrl, publicUrl (permanent QR destination), inventoryState and inventoryWarning now include `inventory` (batchId, epoch, total, used, available, state, categories with categoryId, name, enabled and the same counts and state), `importSummary` (total, successful, latestAttemptAt and latestSuccessAt) and `latestActivity`. Missing dates and latest activity are null. Use inventoryState to distinguish NOT_IMPORTED and SUPPRESSED from exhaustion. Usage counts measure prompt use only.
 
-Invalid IDs, unknown parameters and invalid filters return 400. Missing sessions return 401, forbidden access 403 and unknown clients or excluded archives 404. Archived access is read-only.
+Invalid IDs, unknown parameters and invalid filters return 400. Missing sessions return 401, forbidden access 403 and unknown clients or excluded archives 404. Archived profiles are read-only except for the two lifecycle operations below.
 
 Tracked client mutations accept an optional UUID `Idempotency-Key`. Use a fresh key per operation and repeat it for retries. Keys are scoped to the client, with a separate global scope for creation. A duplicate reaching the log returns 409 DUPLICATE_OPERATION and rolls back. Existing preconditions may reject stale retries earlier. Without a key, independent HTTP requests are distinct.
 
@@ -379,3 +389,10 @@ List items include id, name, email, contactNumber, status, contactedAt, closedAt
 NEW can advance to CONTACTED or CLOSED. CONTACTED can advance to CLOSED. Repeating the current status preserves timestamps. Direct closure leaves contactedAt null. Invalid input returns 400, unauthenticated access 401, forbidden requests 403, unknown records 404 and backward transitions 409.
 
 GET /api/v1/admin/dashboard/summary includes the same counts under `enquiries` in the existing dashboard snapshot. Enquiries are independent of client and inventory counts.
+
+## CCRS-FIX-011 — Archived client lifecycle
+
+Both routes under `/api/v1/admin/clients/:id` require a Super Admin session, allowed origin and existing CSRF header. The path ID is the MongoDB ObjectId. Only ARCHIVED clients with a non-null deletedAt qualify. Missing clients return 404, other states return 409, malformed requests return 400, unauthenticated requests return 401 and forbidden requests return 403.
+
+- `POST /restore` clears deletedAt and records CLIENT_RESTORED. Returns the standard client DTO with the original identifiers and QR URL. Public access remains unavailable (503) until an explicit status PATCH to ACTIVE.
+- `DELETE /permanent` requires exactly one string field named clientId matching the displayed client ID, including case and whitespace. A mismatch returns 400 CONFIRMATION_MISMATCH. Successful deletion removes all associated records and attempts logo cleanup after commit. No restore is possible afterward. On an uncertain response, refresh details before deciding whether to retry.

@@ -22,7 +22,7 @@ The server creates compound indexes on (deletedAt ascending, createdAt descendin
 _id descending) and (status ascending, createdAt descending, _id descending).
 Literal substring search can scan the filtered records.
 
-Single-client reads and mutations use _id and require null deletedAt.
+Ordinary single-client reads and mutations use _id and require null deletedAt.
 Mutations also exclude ARCHIVED in the atomic update predicate. Deletion
 sets status to ARCHIVED and deletedAt to the current time in one write.
 
@@ -71,6 +71,7 @@ The verified index counts include each collection's built-in _id index.
 | admins | 2 | unique email |
 | sessions | 3 | adminId, expiresAt TTL |
 | clients | 6 | unique clientId, unique publicId, deletedAt/createdAt/_id, status/createdAt/_id, partial logoUrl |
+| client_deletions | 1 | original client ObjectId as _id |
 | categories | 2 | unique clientId/batchId/categoryId |
 | review_drafts | 4 | unique clientId/batchId/draftId, unique clientId/batchId/contentHash, clientId/batchId/category |
 | import_batches | 2 | clientId/createdAt/_id |
@@ -145,3 +146,11 @@ The private immutable submissionKey is an HMAC-SHA256 digest of the normalized s
 - `{submissionKey: 1}` is unique.
 
 Startup creates these indexes after the database isolation check. No automatic conversion into client records occurs.
+
+## CCRS-FIX-011 — Terminal deletion and restoration
+
+The first transactional write matches an archived client with a deletion timestamp. Restore clears the timestamp, switches to INACTIVE, reconciles alerts and records CLIENT_RESTORED. Permanent deletion also matches the exact human clientId. Concurrent operations contend on the profile, so a retry checks the state again. Pending import creation takes a transactional write on the non-archived client to prevent late orphan batches.
+
+Permanent deletion removes the profile and all categories, review_drafts, import_batches, prompt_events, notifications and activity_logs scoped to its ObjectId, including historical batches. This is the only exception to append-only event and activity retention. The same transaction inserts a client_deletions document containing only the original ObjectId as _id, actorId and deletedAt. No business data, request content or asset URL is retained in that collection.
+
+After majority commit, the logo remover validates the storage key and checks that no client still references the URL. Failures log “Logo cleanup failed” with the key. There is no automatic retry. For a logged key, verify the UUID PNG filename and check the full logo URL against all clients, including archives, before retrying through the storage provider. Treat an absent file as already removed. If the process stops between commit and cleanup, reconcile unreferenced files during a maintenance window with uploads stopped. Never repeat the database deletion to retry asset cleanup.

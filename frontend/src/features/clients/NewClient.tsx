@@ -1,3 +1,5 @@
+import { ClientUpload } from './ClientUpload'
+import { reviewHelp } from '../reviewLink'
 import { useRef, useState } from 'react'
 import { Controller, useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -10,10 +12,7 @@ import { createClient, previewImport, replaceInventory, uploadLogo } from './api
 import { ClientQr } from './ClientQr'
 import { formSchema } from './validation'
 
-const files = [
-  { name: 'logo', label: 'PNG logo', accept: 'image/png', hint: 'Optional · Static PNG, up to 2 MiB and 2048 × 2048 pixels.' },
-  { name: 'inventory', label: 'JSON inventory', accept: 'application/json', hint: 'Optional · Up to 10 MiB. Review the preview before importing.' },
-] as const
+const files = ['logo', 'inventory'] as const
 
 type Values = z.infer<typeof formSchema>
 
@@ -69,28 +68,33 @@ export default function NewClient() {
   }
 
   return <div className="grid grid-cols-1 gap-6">
-    <PageHeader title="New client" actions={<Link className="text-sm underline" to="/admin/clients">All Clients</Link>} />
-    <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,40rem)_minmax(16rem,22rem)]">
+    <PageHeader title="New client" description="Enter business details, then review any imported prompts before confirming." actions={<Link className="text-sm underline" to="/admin/clients">All Clients</Link>} />
+    <div className={'grid grid-cols-1 items-start gap-6 ' + (client ? 'xl:grid-cols-[minmax(0,1fr)_19rem]' : 'max-w-5xl')}>
       <Card>
-        <form noValidate onSubmit={event => void handleSubmit(submit)(event)} className="grid gap-5">
+        <form noValidate onSubmit={event => void handleSubmit(submit)(event)} className="grid grid-cols-1 gap-5">
+          <h2 className="font-semibold">Business details</h2>
+          <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2">
           <FormField label="Owner name" error={errors.ownerName?.message}>
             {props => <Input {...props} {...register('ownerName')} required readOnly={!!client || busy} />}
           </FormField>
           <FormField label="Business name" error={errors.businessName?.message}>
             {props => <Input {...props} {...register('businessName')} required readOnly={!!client || busy} />}
           </FormField>
-          <FormField label="Google Review URL" helper="Use https://g.page/r/CODE/review or https://search.google.com/local/writereview?placeid=ID."
+          </div>
+          <FormField label="Google Review URL" helper={errors.googleReviewUrl ? undefined : reviewHelp}
             error={errors.googleReviewUrl?.message}>
             {props => <Input {...props} {...register('googleReviewUrl')} type="url" required readOnly={!!client || busy} />}
           </FormField>
-          {files.map(item => <Controller key={item.name} control={control} name={item.name}
-            render={({ field, fieldState }) => <FormField label={item.label} helper={item.hint} error={fieldState.error?.message}>
-              {props => <Input {...props} name={field.name} ref={field.ref} onBlur={field.onBlur}
-                type="file" accept={item.accept} className="py-2 file:mr-3 file:font-medium"
-                disabled={busy || (item.name === 'logo' ? logo.isSuccess || !!report : replace.isSuccess)}
-                onChange={event => {
-                  field.onChange(event.target.files?.[0])
-                  if (item.name === 'logo') {
+          <h2 className="border-t border-border pt-5 font-semibold">Logo and inventory</h2>
+          <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2">
+            {files.map(kind => <Controller key={kind} control={control} name={kind}
+              render={({ field, fieldState }) => <ClientUpload kind={kind} optional file={field.value}
+                inputRef={field.ref} onBlur={field.onBlur} error={fieldState.error?.message}
+                busy={kind === 'logo' ? logo.isPending : preview.isPending || replace.isPending}
+                disabled={busy || (kind === 'logo' ? logo.isSuccess || !!report : replace.isSuccess)}
+                onChange={next => {
+                  field.onChange(next)
+                  if (kind === 'logo') {
                     logo.reset()
                     setLogoKey(crypto.randomUUID())
                   } else {
@@ -98,9 +102,9 @@ export default function NewClient() {
                     replace.reset()
                     setImportKey(crypto.randomUUID())
                   }
-                }} />}
-            </FormField>} />)}
-          <div className="grid gap-2 text-sm" aria-live="polite">
+                }} />} />)}
+          </div>
+          <div className="grid gap-2 text-sm text-green-800 empty:hidden" aria-live="polite">
             {client && <p>Client created · <strong>{client.clientId}</strong></p>}
             {logo.isSuccess && <p>Logo uploaded</p>}
             {step && <p>{step}…</p>}
@@ -110,7 +114,7 @@ export default function NewClient() {
             {replace.isError && <p role="alert">Import could not be confirmed. Check the inventory and preview again.</p>}
             {replace.data && <p>Imported {replace.data.recordCount} prompts.</p>}
           </div>
-          {report && !replace.isSuccess && <section className="grid gap-3 border-t border-border pt-4 text-sm">
+          {report && !replace.isSuccess && <section className="grid gap-3 rounded-ui bg-background p-4 tabular-nums text-sm">
             <h2 className="font-semibold">Inventory preview</h2>
             <p>{report.validRecords} valid · {report.duplicates} duplicates · {report.errorCount} errors</p>
             <ul className="max-h-40 overflow-auto break-all">
@@ -127,6 +131,7 @@ export default function NewClient() {
                 {logo.isError || preview.isError ? 'Retry failed step' : 'Process files'}
               </Button>}
             {client && report?.valid && !replace.isSuccess && <Button loading={busy} onClick={confirm}>Confirm import</Button>}
+            {!client && !busy && <Link className="inline-flex min-h-control items-center text-sm hover:underline" to="/admin/clients">Cancel</Link>}
             {client && <Link className="text-sm underline" to={`/admin/clients/${client.id}`}>View Profile</Link>}
           </div>
         </form>

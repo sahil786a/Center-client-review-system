@@ -1,7 +1,11 @@
 @import "tailwindcss";
+@import "@fontsource-variable/inter/index.css";
 
 @theme static {
   --color-primary: #18181b;
+  --color-primary-hover: #27272a;
+  --color-secondary: #71717a;
+  --color-subtle: #f4f4f5;
   --color-background: #fafafa;
   --color-surface: #ffffff;
   --color-border: #e4e4e7;
@@ -11,29 +15,121 @@
   --color-warning: #d97706;
   --color-danger: #dc2626;
   --color-information: #2563eb;
-  --font-sans: Inter, system-ui, sans-serif;
+  --font-sans: "Inter Variable", Inter, system-ui, sans-serif;
   --radius-ui: 8px;
-  --spacing-sidebar: 248px;
+  --spacing-sidebar: 232px;
   --spacing-header: 64px;
   --spacing-control: 40px;
   --spacing-row: 52px;
   --spacing-content: 24px;
 }
 
+@media (width < 48rem), (pointer: coarse) {
+  :root { --spacing-control: 44px; }
+}
+
 @layer base {
-  body { @apply bg-background text-text font-sans antialiased; }
+  body { @apply bg-background text-text font-sans text-sm antialiased; overflow-wrap: anywhere; }
   :focus-visible { outline: 2px solid var(--color-information); outline-offset: 2px; }
+  :is(button, a, input, select, textarea, [tabindex="0"]) { scroll-margin-block: 80px 16px; }
   button:enabled { cursor: pointer; }
-  :disabled { cursor: not-allowed; opacity: .55; }
+  :disabled { cursor: not-allowed; opacity: .6; }
+  html:has(dialog[open]) { overflow: hidden; }
+  h2 { @apply text-lg tracking-tight; }
+  strong { font-weight: 600; }
+  .lucide { stroke-width: 1.75; flex-shrink: 0; }
+  :is(button, a, .field, summary, tbody tr) {
+    transition: background-color 150ms, color 150ms, border-color 150ms, box-shadow 150ms, scale 150ms;
+  }
+  button:enabled:active, a.bg-primary:active { scale: .985; }
+  a.bg-primary:hover { background: var(--color-primary-hover); }
+  :where(p, div)[role=alert] { color: #b91c1c; }
+  :is(table, dl, time) { font-variant-numeric: tabular-nums; }
 }
 
 @layer components {
   .field {
-    @apply w-full min-w-0 rounded-ui border border-muted bg-surface px-3 text-base placeholder:text-muted sm:text-sm;
+    @apply w-full min-w-0 rounded-ui border border-zinc-300 bg-surface px-3 text-base text-text placeholder:text-muted sm:text-sm;
+    @apply enabled:hover:border-zinc-400 focus:border-primary disabled:bg-subtle;
   }
-  .field[aria-invalid="true"] { @apply border-danger; }
-  .data-table :is(th, td) { @apply h-row border-b border-border px-4 text-left; }
-  .data-table th { @apply bg-background font-medium text-zinc-700; }
-  .data-table tbody tr:last-child td { border-bottom: none; }
-  dialog::backdrop { background: rgb(24 24 27 / 40%); }
+  .field[aria-invalid=true] { @apply border-danger; }
+  textarea.field { @apply resize-y leading-6; }
+  select.field { @apply cursor-pointer appearance-none truncate pr-9 disabled:cursor-not-allowed; }
+  .panel { @apply min-w-0 rounded-xl border border-border bg-surface p-4 sm:p-5; }
+  .table-frame { container-type:inline-size; }
+  .data-table :is(th, td) { @apply border-b border-border px-3 text-left sm:px-4; }
+  .data-table th { @apply h-10 bg-background text-xs font-medium whitespace-nowrap text-zinc-600; }
+  .data-table td { @apply h-row py-2 text-[13px]; }
+  .data-table tbody tr { @apply hover:bg-background focus-within:bg-background; }
+  .data-table tbody tr:last-child td { border-bottom:none; }
+  .data-table a { @apply no-underline hover:underline; }
+  .ui-button { display:inline-flex; }
+  .ui-button[aria-label]:has(> svg:only-child) { min-width:var(--spacing-control); padding-inline:0; }
+  .switch::before { transition:translate 150ms; }
+  @media (forced-colors:active) {
+    select.field { appearance:auto; }
+    select.field + svg { display:none; }
+  }
+  [role=tablist] { @apply flex flex-wrap gap-1 rounded-ui bg-subtle p-1; }
+  [role=tab] { @apply rounded-md px-3 py-2 text-secondary aria-selected:bg-white aria-selected:text-primary aria-selected:shadow-xs; }
+  #sidebar { transition: width 220ms ease; }
+  #sidebar a { white-space: nowrap; }
+  #admin-content:focus { outline:none; }
+  dialog { transition: opacity 200ms, transform 200ms, display 200ms allow-discrete, overlay 200ms allow-discrete; }
+  dialog::backdrop { background:rgb(24 24 27 / 40%); transition: background 200ms, display 200ms allow-discrete, overlay 200ms allow-discrete; }
+  dialog:not([open]) { opacity: 0; transform: scale(.98); }
+  #mobile-navigation:not([open]) { transform: translateX(-100%); }
+  dialog:not([open])::backdrop { background: transparent; }
+  @starting-style {
+    dialog[open] { opacity: 0; transform: scale(.98); }
+    #mobile-navigation[open] { transform: translateX(-100%); }
+    dialog[open]::backdrop { background: transparent; }
+  }
+  .skeleton { position: relative; overflow: hidden; }
+  .skeleton::after { content: ''; position: absolute; inset: 0; background: linear-gradient(100deg, transparent, white, transparent); }
+}
+
+@keyframes enter {
+  from { opacity: 0; transform: translateY(8px); }
+}
+@keyframes sweep {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(100%); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  main:not(#admin-content), #admin-content > div { animation: enter 280ms ease-out backwards; }
+  [role=menu], [role=tooltip] { animation: enter 200ms ease-out backwards; }
+  .marketing article:nth-child(2) { animation-delay: 40ms; }
+  .marketing article:nth-child(3) { animation-delay: 80ms; }
+  .skeleton::after { animation: sweep 1.4s infinite; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after, dialog::backdrop { animation: none !important; transition: none !important; }
+}
+
+@keyframes grow { from { transform: scaleX(0); } }
+@keyframes ring { from { opacity: 0; transform: scale(.98); } }
+@media (prefers-reduced-motion: no-preference) {
+  .chart-bar { transform-origin: left; animation: grow 500ms ease-out backwards; }
+  .chart-ring { animation: ring 240ms ease-out; }
+}
+
+/* Card layout follows the space inside the sidebar or profile column. */
+@container (width < 48rem) {
+  .stackable, .stackable tbody { display:grid; grid-template-columns:minmax(0,1fr); min-width:0; }
+
+  .stackable thead { @apply sr-only; }
+  .stackable tr { @apply grid min-w-0 grid-cols-1 gap-2 border-b border-border p-4; }
+  .stackable tr:last-child { border-bottom:0; }
+  .stackable td { @apply flex h-auto min-w-0 items-center justify-between gap-3 border-0 p-0 text-right; }
+  .stackable td:first-child { @apply mb-1 justify-start border-b border-border pb-2 text-left text-sm; }
+  .stackable td:not(:first-child)::before { content: attr(data-label); @apply shrink-0 text-xs text-secondary; }
+  .stackable td:last-child a { @apply justify-center; }
+  .stackable td:first-child { flex-wrap:wrap; gap:4px; }
+  .stackable td > * { min-width:0; }
+  .stackable td dialog { text-align:left; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .marketing section.visible, .marketing .visible article { animation-name: enter; animation-duration: 320ms; animation-fill-mode: backwards; }
+  .inner-page article:hover { box-shadow: 0 3px 10px rgb(24 24 27 / 5%); }
 }

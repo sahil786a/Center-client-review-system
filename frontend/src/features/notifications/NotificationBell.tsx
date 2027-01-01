@@ -53,6 +53,6 @@ export function NotificationBell() {
     className="relative ml-auto grid size-control shrink-0 place-items-center rounded-ui hover:bg-zinc-100">
     <Bell aria-hidden size={18} />
     <span id="alert-count" className="sr-only">{unread === undefined ? 'Count unavailable' : `${unread} unread active alerts`}</span>
-    {!!unread && <span aria-hidden className="absolute -top-1 -right-1 min-w-5 rounded-full bg-primary px-1 text-center text-xs leading-5 text-white">{unread}</span>}
+    {!!unread && <span aria-hidden className="absolute top-0 right-0 min-w-5 rounded-full bg-primary px-1 text-center text-xs leading-5 text-white">{unread > 99 ? '99+' : unread}</span>}
   </Link>
 }

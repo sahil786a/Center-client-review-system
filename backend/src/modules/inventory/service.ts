@@ -13,7 +13,7 @@ import { PromptEvent } from "./event.js";
 const identifier = z.string().trim().min(1);
 const filters = z.strictObject({ category: identifier.optional(), language: z.enum(languages).optional() });
 const version = z.strictObject({ batchId: idParam, epoch: z.int().nonnegative() });
-const selection = filters.extend({ category: identifier });
+const selection = filters.extend({ category: identifier, page: z.int().min(1).max(2000).optional() });
 const usage = version.extend({ category: identifier, draftId: identifier });
 const update = z.strictObject({
   batchId: idParam,
@@ -117,7 +117,7 @@ export function updateCategory(clientId: unknown, key: unknown, body: unknown, b
 
 export function selectPrompts(clientId: string, options: z.input<typeof selection>) {
   const id = validate(idParam, clientId);
-  const { category, language } = validate(selection, options);
+  const { category, language, page } = validate(selection, options);
   return mongoose.connection.transaction(async session => {
     const client = await current(id, session);
     const batchId = client.activeImportBatchId;
@@ -126,7 +126,9 @@ export function selectPrompts(clientId: string, options: z.input<typeof selectio
     if (!await Category.exists({ ...scope, categoryId: category, enabled: { $ne: false } }).session(session)) return [];
     const rows = await ReviewDraft.aggregate<{ draftId: string; text: string; language: string }>([
       { $match: { ...scope, category, isUsed: false, ...(language && { language }) } },
-      { $sample: { size: 5 } },
+      // Read one extra row for the public next-page indicator.
+      ...(page ? [{ $sort: { draftId: 1 as const } }, { $skip: (page - 1) * 5 }, { $limit: 6 }]
+        : [{ $sample: { size: 5 } }]),
       { $project: { _id: 0, draftId: 1, text: 1, language: 1 } },
     ]).session(session);
     return rows.map(row => ({ ...row, category, batchId: batchId.toString(), epoch: client.inventoryEpoch }));

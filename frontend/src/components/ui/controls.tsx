@@ -1,12 +1,12 @@
-import { LoaderCircle, Search } from 'lucide-react'
+import { ChevronDown, LoaderCircle, Search } from 'lucide-react'
 import { useId, type ComponentProps, type ReactNode } from 'react'
 
 const variants = {
-  primary: 'bg-primary text-white hover:bg-zinc-800',
-  secondary: 'bg-zinc-100 text-text hover:bg-zinc-200',
-  outline: 'border border-border bg-surface hover:bg-zinc-100',
-  ghost: 'hover:bg-zinc-100',
-  destructive: 'bg-danger text-white hover:bg-red-700',
+  primary: 'bg-primary text-white enabled:hover:bg-primary-hover',
+  secondary: 'border border-border bg-subtle text-text enabled:hover:bg-zinc-200',
+  outline: 'border border-border bg-surface enabled:hover:bg-zinc-100',
+  ghost: 'enabled:hover:bg-zinc-100',
+  destructive: 'bg-danger text-white enabled:hover:bg-red-700',
 }
 
 export function Spinner({ label = 'Loading' }: { label?: string }) {
@@ -23,7 +23,7 @@ export type ButtonProps = ComponentProps<'button'> & {
 
 export function Button({ variant = 'primary', type = 'button', disabled, loading, children, className = '', ...props }: ButtonProps) {
   return <button {...props} type={type} disabled={disabled || loading} aria-busy={loading}
-    className={`inline-flex h-control items-center justify-center gap-2 rounded-ui px-4 text-sm font-medium ${variants[variant]} ${className}`}>
+    className={`ui-button min-h-control max-w-full items-center justify-center gap-2 rounded-ui px-3 py-2 text-sm font-medium leading-5 ${variants[variant]} ${className}`}>
     {loading && <Spinner />}{children}
   </button>
 }
@@ -39,21 +39,24 @@ export function Textarea({ className = '', ...props }: ComponentProps<'textarea'
 }
 
 export function Select({ className = '', ...props }: ComponentProps<'select'>) {
-  return <select {...props} className={`field h-control ${className}`} />
+  return <span className={`relative block w-full min-w-0 ${className}`}>
+    <select {...props} className="field h-control" />
+    <ChevronDown size={16} aria-hidden className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-secondary" />
+  </span>
 }
 
 export function Checkbox({ className = '', ...props }: Omit<InputProps, 'type'>) {
-  return <input {...props} type="checkbox" className={`size-5 accent-primary ${className}`} />
+  return <input {...props} type="checkbox" className={`size-5 shrink-0 cursor-pointer rounded accent-primary ${className}`} />
 }
 
 export function Switch({ className = '', ...props }: Omit<InputProps, 'type' | 'role'>) {
   return <input {...props} type="checkbox" role="switch"
-    className={`h-6 w-11 appearance-none rounded-full bg-muted p-1 before:block before:size-4 before:rounded-full before:bg-white checked:bg-primary checked:before:translate-x-5 forced-colors:appearance-auto ${className}`} />
+    className={`switch h-6 w-11 shrink-0 cursor-pointer appearance-none rounded-full bg-muted p-1 before:block before:size-4 before:rounded-full before:bg-white checked:bg-primary checked:before:translate-x-5 forced-colors:appearance-auto ${className}`} />
 }
 
 export function SearchInput({ label, ...props }: Omit<InputProps, 'type'> & { label: string }) {
-  return <div className="relative">
-    <Search aria-hidden size={16} className="pointer-events-none absolute top-3 left-3 text-muted" />
+  return <div className="relative min-w-0">
+    <Search aria-hidden size={16} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted" />
     <Input placeholder={label} {...props} type="search" aria-label={label} className={`pl-10 ${props.className ?? ''}`} />
   </div>
 }
@@ -68,10 +71,10 @@ export function FormField({ label, helper, error, children }: {
 }) {
   const id = useId()
   const description = [helper && id + '-hint', error && id + '-error'].filter(Boolean).join(' ')
-  return <div className="grid min-w-0 gap-1.5 text-sm">
+  return <div className="grid min-w-0 grid-cols-1 gap-2 text-sm">
     <label className="font-medium" htmlFor={id}>{label}</label>
     {children({ id, 'aria-invalid': !!error, 'aria-describedby': description || undefined })}
-    {helper && <p id={id + '-hint'} className="text-zinc-600">{helper}</p>}
+    {helper && <p id={id + '-hint'} className="text-[13px] text-secondary">{helper}</p>}
     {error && <p id={id + '-error'} role="alert" className="text-red-700">{error}</p>}
   </div>
 }

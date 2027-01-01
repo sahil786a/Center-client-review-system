@@ -1,7 +1,8 @@
+import { Brand } from '../../components/Brand'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Eye, EyeOff, PanelsTopLeft } from 'lucide-react'
+import { Eye, EyeOff } from 'lucide-react'
 import { z } from 'zod'
 import { Button, FormField, Input } from '../../components/ui/controls'
 import { login, statusOf } from './session'
@@ -34,20 +35,12 @@ export function Login() {
     }
   })
 
-  return <main className="grid min-h-dvh grid-rows-[auto_1fr] bg-surface md:grid-cols-2 md:grid-rows-1">
-    <div className="flex flex-col justify-between gap-10 bg-primary p-6 text-white md:p-12 lg:p-16">
-      <div className="flex items-center gap-3 text-sm font-semibold tracking-wide">
-        <PanelsTopLeft aria-hidden size={22} /> Center Client Review System
-      </div>
-      <p className="hidden max-w-md text-4xl font-medium tracking-tight md:block lg:text-5xl">
-        Client management <br /><span className="text-zinc-400">and feedback.</span>
-      </p>
-      <span className="hidden text-sm text-zinc-400 md:block">Administration</span>
-    </div>
-    <div className="flex justify-center px-6 py-12 md:items-center">
-      <form noValidate onSubmit={submit} className="grid w-full max-w-sm content-start gap-5">
-        <div className="mb-3">
-          <h1 className="text-3xl font-semibold tracking-tight">Admin login</h1>
+  return <main className="grid grid-cols-1 min-h-dvh place-items-center p-4">
+    <div className="panel grid grid-cols-1 w-full max-w-[420px] gap-6 p-6 sm:p-8">
+      <div className="justify-self-center"><Brand /></div>
+      <form noValidate onSubmit={submit} className="grid grid-cols-1 w-full max-w-sm content-start gap-5">
+        <div className="mb-1">
+          <h1 className="text-2xl font-semibold tracking-tight">Admin login</h1>
           <p className="mt-2 text-sm text-zinc-600">Sign in with your Super Admin account.</p>
         </div>
         <FormField label="Email" error={errors.email?.message}>
@@ -57,7 +50,7 @@ export function Login() {
           {field => <div className="relative">
             <Input {...field} {...register('password')} type={visible ? 'text' : 'password'}
               className="pr-14" autoComplete="current-password" required />
-            <Button variant="ghost" className="absolute top-0 right-0" aria-label={visible ? 'Hide password' : 'Show password'}
+            <Button variant="ghost" className="absolute top-0 right-0 h-control" aria-label={visible ? 'Hide password' : 'Show password'}
               onClick={() => setVisible(!visible)}>
               {visible ? <EyeOff aria-hidden size={16} /> : <Eye aria-hidden size={16} />}
             </Button>

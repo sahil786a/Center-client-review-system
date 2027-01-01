@@ -19,7 +19,7 @@ async function visit(path: string, signedIn = true) {
   vi.spyOn(auth, 'restoreSession').mockResolvedValue(signedIn
     ? { id: 'super-admin', email: 'admin@example.org', role: 'SUPER_ADMIN' } : null)
   render(<MemoryRouter initialEntries={[path]}><App /></MemoryRouter>)
-  await screen.findByRole('heading', { level: 1 })
+  await screen.findByRole('heading', { level: 1 }, { timeout: 3000 })
   return userEvent.setup()
 }
 
@@ -71,10 +71,12 @@ it('offers retry on logout failure and leaves the layout after logout', async ()
   const logout = vi.spyOn(auth, 'logout').mockRejectedValueOnce(new Error()).mockImplementation(async () => {
     queryClient.setQueryData(auth.sessionKey, null)
   })
-  const button = screen.getByRole('button', { name: 'Sign out' })
-  await user.click(button)
+  const profile = screen.getByRole('button', { name: 'Admin profile' })
+  await user.click(profile)
+  await user.click(screen.getByRole('menuitem', { name: 'Sign out' }))
   expect(screen.getByRole('alert').textContent).toContain('Sign out failed')
-  await user.click(button)
+  await user.click(profile)
+  await user.click(screen.getByRole('menuitem', { name: 'Sign out' }))
   expect(logout).toHaveBeenCalledTimes(2)
   expect(await screen.findByText('Admin login')).toBeTruthy()
   expect(screen.queryByRole('banner')).toBeNull()

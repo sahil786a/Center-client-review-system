@@ -12,7 +12,14 @@ export async function replaceInventory(target: Target, inventory: Inventory, by:
   const clientId = target._id;
   const previous = target.activeImportBatchId ?? null;
   const summary = { recordCount: inventory.records.length, categoryCounts: inventory.categoryCounts };
-  const batch = await ImportBatch.create({ clientId, ...summary, outcome: "PENDING" });
+  // Serialize pending-batch creation with archive so a late upload cannot orphan a batch.
+  const batch = await mongoose.connection.transaction(async session => {
+    const lock = await Client.updateOne(clientScope(clientId.toString()), { $inc: { __v: 1 } },
+      { session, timestamps: false });
+    if (!lock.matchedCount) throw new ApiError(409, "IMPORT_CONFLICT", "Client changed during import");
+    const pendingBatch = new ImportBatch({ clientId, ...summary, outcome: "PENDING" });
+    return pendingBatch.save({ session });
+  });
   const batchId = batch._id;
   const pending = { _id: batchId, clientId, outcome: "PENDING" as const };
   try {

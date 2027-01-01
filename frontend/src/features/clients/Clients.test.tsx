@@ -86,6 +86,8 @@ it('rejects invalid names, links and upload filenames before creating', async ()
   fireEvent.change(screen.getByLabelText('JSON inventory'), { target: { files: [new File(['{}'], 'bad.exe.json', { type: 'application/json' })] } })
   await userEvent.click(screen.getByText('Create client'))
   expect(await screen.findAllByRole('alert')).toHaveLength(3)
+  expect(screen.getByText('Enter a valid HTTPS Google link.')).toBeTruthy()
+  expect(screen.queryByText(/Paste your Google review/)).toBeNull()
   expect(post).not.toHaveBeenCalled()
   expect((await formSchema.safeParseAsync({ ...details, googleReviewUrl: 'https://search.google.com/local/writereview?placeid=abc' })).success).toBe(true)
 })
@@ -166,4 +168,46 @@ it('blocks invalid previews and requires a fresh confirmation after a stale repl
   expect(await screen.findByText('Confirm import')).toBeTruthy()
   expect(post.mock.calls.filter(([url]) => url === base)).toHaveLength(1)
   expect(post.mock.calls.filter(([url]) => url.endsWith('/replace'))).toHaveLength(1)
+})
+
+const validLinks = [
+  'https://g.page/r/Example_ID/review', 'https://search.google.com/local/writereview?placeid=abc',
+  'https://search.google.com/local/writereview', 'https://google.com/search?q=shop',
+  'https://www.google.com/search?q=shop&biw=1440#lrd=0x123:0x456,3,,,,',
+  'https://google.co.in/search?q=tea', 'https://www.google.co.in/maps/place/A%20B',
+  'https://maps.google.com/?cid=123', 'https://maps.app.goo.gl/AbC?x=%2F%3D#xy',
+  'https://goo.gl/maps/AbC', 'https://share.google/Ab_C', 'https://business.google.com/profile',
+  'https://www.google.com/maps/place/shop/data=' + 'a'.repeat(1980),
+]
+const invalidLinks = [
+  'https://goo.gl/abc', 'https://goo.gl/mapsfake/abc', 'https://google.com.evil.test/',
+  'https://evilgoogle.com/', 'https://user@google.com/', 'https://google.com:444/',
+  'http://g.page/shop', 'javascript:alert(1)', 'https://', 'https://google.com/maps/%ZZ',
+  'https://google.com/url?q=x', 'https://www.google.co.in/%75rl?url=x',
+  'https://www.google.com/local_url?q=x', 'https://google.com/imgres?imgurl=x',
+  'https://maps.google.com/redirect?url=x', 'https://google.com/pagead/aclk?x=y',
+  'https://www.google.com/maps/' + 'a'.repeat(2048),
+]
+
+it('checks Google hosts and preserves opaque links in both forms', () => {
+  const field = formSchema.shape.googleReviewUrl
+  for (const url of validLinks) expect(field.parse(' ' + url + ' ')).toBe(url)
+  for (const url of invalidLinks) expect(field.safeParse(url).success).toBe(false)
+})
+
+it('validates dropped inventory, allows replacement and clears the selection without submitting', async () => {
+  const post = vi.spyOn(api, 'post')
+  mount(true)
+  const input = screen.getByLabelText('JSON inventory')
+  const drop = (name: string) => fireEvent.drop(input, {
+    dataTransfer: { files: [new File(['{}'], name, { type: 'application/json' })] },
+  })
+  drop('bad.exe.json')
+  expect(await screen.findByText('Use a simple JSON filename.')).toBeTruthy()
+  drop('inventory.json')
+  expect(await screen.findByText('File checks passed')).toBeTruthy()
+  expect(screen.getByText('inventory.json')).toBeTruthy()
+  await userEvent.click(screen.getByLabelText('Clear selected JSON inventory'))
+  expect(screen.queryByText('inventory.json')).toBeNull()
+  expect(post).not.toHaveBeenCalled()
 })

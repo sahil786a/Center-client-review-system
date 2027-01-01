@@ -17,7 +17,7 @@ export function Modal({ open, title, onClose, children }: ModalProps) {
   return <dialog ref={dialog} aria-labelledby={id} onCancel={event => {
     event.preventDefault()
     onClose()
-  }} className="m-auto max-h-[90dvh] w-[min(28rem,92vw)] overflow-y-auto rounded-ui border border-border bg-surface p-5 text-text">
+  }} className="m-auto max-h-[90svh] w-[min(30rem,92vw)] max-w-none overflow-y-auto overscroll-contain rounded-xl border border-border bg-surface p-4 sm:p-6 shadow-sm text-text">
     <div className="mb-4 flex items-center justify-between gap-3">
       <h2 id={id} className="text-lg font-semibold">{title}</h2>
       <Button aria-label="Close" variant="ghost" onClick={onClose}><X size={16} /></Button>
@@ -38,8 +38,9 @@ export function ConfirmDialog({ message, confirmLabel, onConfirm, ...props }: Om
   </Modal>
 }
 
-export function DropdownMenu({ label, items }: {
+export function DropdownMenu({ label, items, triggerContent }: {
   label: string
+  triggerContent?: ReactNode
   items: { label: string; onSelect: () => void; disabled?: boolean }[]
 }) {
   const [open, setOpen] = useState(false)
@@ -67,7 +68,7 @@ export function DropdownMenu({ label, items }: {
 
   return <div ref={root} className="relative inline-block"
     onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false) }}>
-    <Button ref={trigger} variant="outline" aria-haspopup="menu" aria-expanded={open}
+    <Button ref={trigger} variant={triggerContent ? "ghost" : "outline"} aria-label={label} aria-haspopup="menu" aria-expanded={open}
       aria-controls={open ? id : undefined}
       onClick={() => { start.current = 0; setOpen(!open) }}
       onKeyDown={event => {
@@ -77,10 +78,10 @@ export function DropdownMenu({ label, items }: {
           setOpen(true)
         }
       }} disabled={!items.some(item => !item.disabled)}>
-      {label}<ChevronDown aria-hidden size={16} />
+      {triggerContent ?? label}<ChevronDown aria-hidden size={16} />
     </Button>
     {open && <div ref={menu} role="menu" aria-label={label} id={id}
-      className="absolute top-full left-0 z-10 mt-1 w-44 rounded-ui border border-border bg-surface p-1 shadow-sm"
+      className="absolute top-full z-20 mt-2 w-48 max-w-[calc(100vw-2rem)] rounded-ui border border-border bg-surface p-1 shadow-sm" style={triggerContent ? { right: 0 } : { left: 0 }}
       onKeyDown={event => {
         if (event.key === 'Escape') { event.preventDefault(); close(); return }
         const buttons = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('button:enabled'))
@@ -96,7 +97,7 @@ export function DropdownMenu({ label, items }: {
         }
       }}>
       {items.map(item => <button type="button" role="menuitem" key={item.label}
-        tabIndex={-1} disabled={item.disabled} className="block w-full rounded-ui px-3 py-2 text-left text-sm hover:bg-background focus:bg-zinc-100"
+        tabIndex={-1} disabled={item.disabled} className="block min-h-control w-full rounded-ui px-3 py-2.5 text-left text-sm hover:bg-background focus:bg-zinc-100"
         onClick={() => { close(); item.onSelect() }}>{item.label}</button>)}
     </div>}
   </div>
@@ -116,6 +117,6 @@ export function Tooltip({ text, ...props }: ButtonProps & { text: string }) {
   return <span className="relative inline-flex" onFocus={() => setVisible(true)} onBlur={() => setVisible(false)}
     onMouseEnter={() => setVisible(true)} onMouseLeave={() => setVisible(false)}>
     <Button variant="ghost" {...props} aria-describedby={visible ? id : undefined} />
-    {visible && <span role="tooltip" id={id} className="absolute bottom-full left-1/2 z-20 w-max max-w-[min(15rem,80vw)] -translate-x-1/2 rounded-ui bg-primary px-3 py-2 text-xs text-white">{text}</span>}
+    {visible && <span role="tooltip" id={id} className="absolute bottom-full left-1/2 z-20 w-max mb-2 max-w-[min(13rem,55vw)] text-center -translate-x-1/2 rounded-ui bg-primary px-2 py-1.5 text-xs text-white">{text}</span>}
   </span>
 }

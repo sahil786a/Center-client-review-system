@@ -1,0 +1,52 @@
+#enquiry .enquiry-panel {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  overflow:hidden;
+  background:white;
+  border:1px solid #e4e4e7;
+  border-radius:16px;
+}
+.enquiry-intro, .enquiry-inline {
+  display:grid;
+  align-content:center;
+  padding:clamp(24px,3vw,48px);
+}
+.enquiry-intro { background:#111; color:white; }
+.enquiry-intro h2 { max-width:19ch; }
+#enquiry .enquiry-intro :is(p,small) { color:#c4c4cc; text-align:left; }
+#enquiry .enquiry-intro small { margin-top:32px; }
+.enquiry-inline { padding-block:clamp(20px,3svh,32px); }
+.enquiry-form { color:#111; }
+.enquiry-form label { font-weight:500; }
+.enquiry-form [role=alert] { color:#b91c1c; font-size:.875rem; }
+.enquiry-form .enquiry-submit { background:#d00000; color:white; min-height:44px; }
+.enquiry-form .enquiry-submit:enabled:is(:hover,:focus-visible) { background:#b00000; }
+.enquiry-form .enquiry-submit:disabled { background:#9e1717; opacity:1; }
+.enquiry-dialog {
+  margin:auto;
+  width:min(92%,520px);
+  max-width:none;
+  max-height:90svh;
+  overflow-y:auto;
+  overscroll-behavior:contain;
+  padding:clamp(20px,3vw,28px);
+  border-radius:16px;
+  background:white;
+  color:#111;
+}
+@media (width < 1024px) {
+  #enquiry .enquiry-panel { grid-template-columns:minmax(0,1fr); }
+}
+@media (width < 640px) {
+  .enquiry-dialog {
+    width:100%;
+    margin:auto 0 0;
+    border-radius:18px 18px 0 0;
+    padding-bottom:calc(20px + env(safe-area-inset-bottom));
+  }
+  .enquiry-inline { padding-inline:18px; }
+  .marketing-site .floating-enquire { bottom:12px; right:12px; }
+}
+
+/* Keep the floating action clear of inline fields and the submit button. */
+.enquiry-visible + footer .floating-enquire { position:absolute; }

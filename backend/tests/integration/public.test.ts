@@ -210,3 +210,19 @@ it("limits invalid UUID probes before database access and rejects broken URL enc
   expect(response.body.error.code).toBe("RATE_LIMITED");
   expect(Client.collection.findOne).not.toHaveBeenCalled();
 });
+
+it("pages only available active-batch prompts and issues at most five tokens", async () => {
+  const aggregate = vi.mocked(ReviewDraft.collection.aggregate);
+  aggregate.mockReturnValueOnce(cursor([...rows, { ...rows[0], draftId: "extra" }]));
+  const page = await get(prompts + "&language=english&page=2").expect(200);
+  expect(page.body.hasMore).toBe(true);
+  expect(page.body.prompts).toHaveLength(5);
+  expect(aggregate.mock.calls[0]![0]?.slice(0, 4)).toEqual([
+    { $match: { ...scope, category: "food", language: "english", isUsed: false } },
+    { $sort: { draftId: 1 } }, { $skip: 5 }, { $limit: 6 },
+  ]);
+  expect((await get(prompts + "&page=3").expect(200)).body.hasMore).toBe(false);
+  expect(ReviewDraft.collection.updateOne).not.toHaveBeenCalled();
+  await use(page.body.prompts[0]).expect(204);
+  for (const invalid of ["0", "2001", "1.5", "1&page=2"]) await get(prompts + "&page=" + invalid).expect(400);
+});

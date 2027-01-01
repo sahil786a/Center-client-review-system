@@ -29,7 +29,7 @@ export function serveLogo(storage: LogoStorage): RequestHandler {
   };
 }
 
-async function discard(storage: LogoStorage, url: string) {
+export async function discard(storage: LogoStorage, url: string) {
   const key = url.slice(logoPrefix.length);
   if (!url.startsWith(logoPrefix) || !logoKey.test(key)) return;
   try {
